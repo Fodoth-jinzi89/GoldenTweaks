@@ -64,6 +64,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.inventory.MenuType;
@@ -136,6 +137,11 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
     private int pendingLength;
     /** Copies the saved craft ran, read back so a resumed craft keeps its parallel bill. */
     private int pendingCopies = 1;
+    /** The saved craft's roll, parked until the recipe is resolved again. */
+    @Nullable
+    private List<GTReactionStack> pendingRolledInputs;
+    @Nullable
+    private List<GTReactionStack> pendingRolledOutputs;
     /** The group the parked craft belonged to; unlimited when the save did not name one. */
     @Nullable
     private Integer pendingChannel;
@@ -172,6 +178,26 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
     /** Length of the running craft, needed to turn per-craft amounts into a rate. */
     private int activeProcessingTime;
 
+    /**
+     * The inputs this run actually consumes, rolled once when it started.
+     *
+     * <p>Held for the whole craft rather than re-rolled, so the amounts drawn match what the run
+     * decided on: the roll covers every copy, and a second roll at consumption time would take a
+     * different set. {@code null} when the recipe has no chances at all, which is the common case and
+     * means "consume everything".</p>
+     */
+    @Nullable
+    private List<GTReactionStack> rolledInputs;
+
+    /**
+     * The outputs this run actually produces, rolled at the same moment as {@link #rolledInputs}.
+     *
+     * <p>Delivered at the end and mirrored to the GUI in between, so a player watching the craft sees
+     * what it will really hand over rather than what the recipe could have produced.</p>
+     */
+    @Nullable
+    private List<GTReactionStack> rolledOutputs;
+
     private static final String TAG_CUSTOM_NAME = "CustomName";
     private static final String TAG_CONTROLLER = "Controller";
     private static final String TAG_LOCK_RECIPE = "LockRecipe";
@@ -187,6 +213,9 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
     private static final String TAG_ACTIVE_OVERCLOCK = "ActiveOverclock";
     /** How many copies the saved craft ran; without it a resumed craft would bill a single one. */
     private static final String TAG_ACTIVE_COPIES = "ActiveCopies";
+    /** The roll that decided this craft's inputs and outputs, so a reload does not re-roll them. */
+    private static final String TAG_ROLLED_INPUTS = "RolledInputs";
+    private static final String TAG_ROLLED_OUTPUTS = "RolledOutputs";
     /** The group the craft was matched against, so it keeps drawing from and delivering to it. */
     private static final String TAG_ACTIVE_CHANNEL = "ActiveChannel";
     private static final String TAG_ACTIVE_MODE = "ActiveMode";
@@ -1370,6 +1399,9 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
             // Inputs leave the ports as the craft starts, so what is in the machine always reflects
             // what is still owed. Charging at completion let a player pull the ingredients back out
             // mid-craft and still receive the products.
+            // Rolled first: the same draw has to decide which entries are taken and which are
+            // produced, and it must cover all copies of this run rather than each one separately.
+            rollChances(batched);
             consumeInputs(batched);
             // A machine that locked without a target adopts whatever it starts next, which is what
             // makes "lock now, decide later" work.
@@ -1442,6 +1474,7 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         this.portShuffle = new Random(level.getRandom().nextLong());
         invalidatePortOrder();
         setChannelsLocked(true);
+        rollChances(nextBatched);
         consumeInputs(nextBatched);
         this.activeProducts = productsOf(nextBatched);
         this.activeProcessingTime = nextBatched.processingTime();
@@ -1578,14 +1611,19 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         // Cleared with the craft: applyOverclock reads runCost to rebuild the bill, so a leftover
         // figure would price the next craft — which may be a different recipe — at this one's rate.
         this.runCost = BigInteger.ZERO;
-        this.runCopies = 1;
         this.lastRecipeSearchVersion = -1;
         this.lastInputSignature = Integer.MIN_VALUE;
 
+        // The roll and the copy count are both still needed by delivery: productsOf scales the
+        // served list by runCopies and filters it by the roll. Both are cleared only afterwards, so
+        // the craft hands over exactly what it rolled, at the size it ran.
         if (finished != null) {
-            deliver(finished.itemOutputs(), finished.fluidOutputs());
+            deliver(deliveredItemOutputs(finished), deliveredFluidOutputs(finished));
             deliverTyped(typedOutputsOf(finished));
         }
+        this.runCopies = 1;
+        this.rolledInputs = null;
+        this.rolledOutputs = null;
         this.setChanged();
         syncToClient();
         // A batch that finishes while the machine is switched off must drop the running look now.
@@ -1669,6 +1707,12 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         // definition, which knows nothing of the copies that were running, so both figures are
         // restored from the save. Leaving runCost at zero would resume the craft for free.
         this.runCopies = Math.max(1, this.pendingCopies);
+        // The roll comes back as it was saved. A craft whose recipe has since lost its chances has
+        // no saved roll either, so both stay null and the run behaves as an unconditioned one.
+        this.rolledInputs = this.pendingRolledInputs;
+        this.rolledOutputs = this.pendingRolledOutputs;
+        this.pendingRolledInputs = null;
+        this.pendingRolledOutputs = null;
         this.runCost = BigInteger.valueOf(resumed.energyPerTick())
                 .multiply(BigInteger.valueOf(this.runCopies));
         // Pinned before the first tick can run, or the resumed craft would be billed against every
@@ -1993,28 +2037,90 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
     }
 
     /**
+     * Rolls a starting run's chances, once, and keeps the result for the whole craft.
+     *
+     * <p>Called immediately before the inputs are taken, so the amounts drawn and the amounts
+     * consumed come from the same roll. The roll is shared across every copy of the run: a batch of
+     * ten consumes ten copies' worth of an entry or none of it, which is what keeps a rare output
+     * rare under batching instead of turning it into a near certainty.</p>
+     *
+     * <p>Only our own reaction carries chances, so anything else clears the fields and behaves as it
+     * always did.</p>
+     */
+    private void rollChances(MatchedMultiblockRecipe recipe) {
+        if (!(recipe.recipe() instanceof GTChemicalReactionRecipe reaction)) {
+            this.rolledInputs = null;
+            this.rolledOutputs = null;
+            return;
+        }
+        RandomSource random = this.level == null
+                ? RandomSource.create()
+                : this.level.getRandom();
+        this.rolledInputs = GTReactionRoll.consumed(reaction.inputs(), random);
+        this.rolledOutputs = GTReactionRoll.produced(reaction.outputs(), random);
+    }
+
+    /** The inputs a run actually takes; the whole authored list when nothing was rolled away. */
+    private List<GTReactionStack> consumedInputsOf(GTChemicalReactionRecipe reaction) {
+        return this.rolledInputs == null ? reaction.inputs() : this.rolledInputs;
+    }
+
+    /** The outputs a run actually produces; the whole authored list when nothing was rolled away. */
+    private List<GTReactionStack> producedOutputsOf(GTChemicalReactionRecipe reaction) {
+        return this.rolledOutputs == null ? reaction.outputs() : this.rolledOutputs;
+    }
+
+    /**
      * Removes a finished recipe's inputs from the ports.
      *
      * <p>Called at completion rather than at start, so an interrupted craft costs nothing. Nothing
      * here can fail in normal play — the same amounts were matched when the craft began and the
      * ports were only read meanwhile — but the matcher's return value is still respected so a
      * partial removal is never paired with a full delivery.</p>
+     *
+     * <p>Chance-bearing entries are drawn from the run's roll, not from the recipe: an entry that
+     * lost its roll is present in the ports but is not taken, which is what makes a {@code 0} chance
+     * ingredient behave as a catalyst.</p>
      */
     private void consumeInputs(MatchedMultiblockRecipe recipe) {
         if (this.level == null || this.structure == null) {
             return;
         }
 
-        List<IItemHandler> itemHandlers = getItemInputHandlers();
-        List<IFluidHandler> fluidHandlers = getFluidInputHandlers();
-
-        // Items first: if they cannot all be taken there is nothing sensible to do with the fluids,
-        // and the ports are left untouched for the next attempt.
-        if (!consumeItems(recipe, itemHandlers)) {
+        // Items and fluids keep their authored lists; the chance filter is applied per kind below.
+        // Building a filtered copy here instead would change what the port-side helpers see and make
+        // the four kinds disagree about which entries survived.
+        if (!consumeItems(recipe, getItemInputHandlers())) {
             return;
         }
-        MultiblockRecipeMatcher.consumeFluids(recipe.fluidInputs(), fluidHandlers);
+        MultiblockRecipeMatcher.consumeFluids(scaledFluidInputs(recipe), getFluidInputHandlers());
         consumeTypedInputs(recipe);
+    }
+
+    /**
+     * The fluid inputs this run takes, after the chance filter.
+     *
+     * <p>AMI's path takes a plain list, so the surviving entries are expanded back into fluid stacks
+     * and scaled by the run's copies, exactly as the record's own list would have been.</p>
+     */
+    private List<FluidStack> scaledFluidInputs(MatchedMultiblockRecipe recipe) {
+        if (!(recipe.recipe() instanceof GTChemicalReactionRecipe reaction) || this.rolledInputs == null) {
+            return recipe.fluidInputs();
+        }
+        int copies = copiesOf(recipe);
+        List<FluidStack> fluids = new ArrayList<>();
+        for (GTReactionStack entry : consumedInputsOf(reaction)) {
+            if (entry.kind() != GTReactionStack.Kind.FLUID) {
+                continue;
+            }
+            FluidStack stack = entry.toFluidStack();
+            if (stack.isEmpty()) {
+                continue;
+            }
+            stack.setAmount((int) Math.min(Integer.MAX_VALUE, entry.amount() * copies));
+            fluids.add(stack);
+        }
+        return fluids;
     }
 
     /**
@@ -2032,7 +2138,8 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
             }
         }
 
-        int[] plan = GTReactionMatcher.plan(itemInputsOf(recipe), Math.max(1, this.runCopies), pool);
+        int[] plan = GTReactionMatcher.plan(consumedItemInputs(recipe),
+                Math.max(1, this.runCopies), pool);
         if (plan == null) {
             return false;
         }
@@ -2092,7 +2199,7 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
             return;
         }
         int multiplier = copiesOf(recipe);
-        for (GTReactionStack input : reaction.inputs()) {
+        for (GTReactionStack input : consumedInputsOf(reaction)) {
             if (input.kind() != GTReactionStack.Kind.ESSENTIA
                     && input.kind() != GTReactionStack.Kind.CHEMICAL) {
                 continue;
@@ -2453,6 +2560,25 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
     }
 
     /**
+     * The item inputs this run takes, after the chance filter.
+     *
+     * <p>The recipe's own list when nothing is probabilistic, so the common path is untouched; a
+     * filtered list otherwise, drawn from the run's roll.</p>
+     */
+    private List<GTReactionStack> consumedItemInputs(MatchedMultiblockRecipe matched) {
+        if (!(matched.recipe() instanceof GTChemicalReactionRecipe reaction) || this.rolledInputs == null) {
+            return itemInputsOf(matched);
+        }
+        List<GTReactionStack> items = new ArrayList<>();
+        for (GTReactionStack entry : consumedInputsOf(reaction)) {
+            if (entry.kind() == GTReactionStack.Kind.ITEM) {
+                items.add(entry);
+            }
+        }
+        return items;
+    }
+
+    /**
      * The matched recipe's item inputs, with the parallel and batch copies already folded in.
      *
      * <p>Read from the recipe rather than from the matched record so the per-entry component rules
@@ -2782,7 +2908,9 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         // multiplication, where flattening it would lose the essentia and chemicals entirely — those
         // have no item or fluid form to flatten into.
         if (matched.recipe() instanceof GTChemicalReactionRecipe reaction) {
-            List<GTReactionStack> authored = reaction.outputs();
+            // The run's own roll decides which outputs exist at all, so the preview lists exactly
+            // what will be handed over rather than what the recipe could have produced.
+            List<GTReactionStack> authored = producedOutputsOf(reaction);
             int multiplier = copiesOf(matched);
             if (multiplier <= 1) {
                 return authored;
@@ -2790,7 +2918,7 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
             List<GTReactionStack> scaled = new ArrayList<>(authored.size());
             for (GTReactionStack stack : authored) {
                 scaled.add(new GTReactionStack(stack.kind(), stack.id(),
-                        stack.amount() * multiplier, stack.tag()));
+                        stack.amount() * multiplier, stack.tag(), stack.chance()));
             }
             return scaled;
         }
@@ -2811,6 +2939,42 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
             }
         }
         return flattened;
+    }
+
+    /**
+     * The item products a finished craft hands over, after its roll.
+     *
+     * <p>Derived from {@link #productsOf} rather than from the record's own list so the chance filter
+     * applies here too: the record still carries every authored output, and delivering that would
+     * give the player the entries their roll turned down.</p>
+     */
+    private List<ItemStack> deliveredItemOutputs(MatchedMultiblockRecipe finished) {
+        List<ItemStack> items = new ArrayList<>();
+        for (GTReactionStack product : productsOf(finished)) {
+            if (product.kind() != GTReactionStack.Kind.ITEM) {
+                continue;
+            }
+            ItemStack stack = product.toItemStack();
+            if (!stack.isEmpty()) {
+                items.add(stack);
+            }
+        }
+        return items;
+    }
+
+    /** The fluid products a finished craft hands over, after its roll. */
+    private List<FluidStack> deliveredFluidOutputs(MatchedMultiblockRecipe finished) {
+        List<FluidStack> fluids = new ArrayList<>();
+        for (GTReactionStack product : productsOf(finished)) {
+            if (product.kind() != GTReactionStack.Kind.FLUID) {
+                continue;
+            }
+            FluidStack stack = product.toFluidStack();
+            if (!stack.isEmpty()) {
+                fluids.add(stack);
+            }
+        }
+        return fluids;
     }
 
     /**
@@ -4128,6 +4292,10 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         // knows nothing of how many copies were running, so without this a resumed parallel craft
         // would quietly fall back to billing one copy.
         this.pendingCopies = tag.contains(TAG_ACTIVE_COPIES) ? tag.getInt(TAG_ACTIVE_COPIES) : 1;
+        // Held aside until the recipe is resolved again: whether the recipe has chances at all is
+        // only known then, and a craft saved before chances existed has no roll to read.
+        this.pendingRolledInputs = GTReactionRoll.read(tag, TAG_ROLLED_INPUTS);
+        this.pendingRolledOutputs = GTReactionRoll.read(tag, TAG_ROLLED_OUTPUTS);
         this.pendingChannel = tag.contains(TAG_ACTIVE_CHANNEL) ? tag.getInt(TAG_ACTIVE_CHANNEL) : null;
         this.pendingMode = tag.contains(TAG_ACTIVE_MODE) ? tag.getInt(TAG_ACTIVE_MODE) : null;
         // Set unconditionally and never read back from the tag: waiting is what a load does, not
@@ -4165,6 +4333,10 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
                 // How many copies were running. Saved because the recipe alone does not say: a
                 // resumed craft would otherwise bill one copy and run at a fraction of its cost.
                 tag.putInt(TAG_ACTIVE_COPIES, Math.max(1, this.runCopies));
+                // The roll, for the same reason: rebuilding from the recipe would hand over the
+                // authored outputs rather than the ones this craft actually rolled.
+                GTReactionRoll.write(tag, TAG_ROLLED_INPUTS, this.rolledInputs);
+                GTReactionRoll.write(tag, TAG_ROLLED_OUTPUTS, this.rolledOutputs);
                 // The ports the run is pinned to. Restoring the recipe without them would let a
                 // resumed craft draw from a different group than the one it took its inputs from.
                 if (this.activeChannel != null) {

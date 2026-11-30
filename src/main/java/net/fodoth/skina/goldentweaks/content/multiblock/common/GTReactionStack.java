@@ -39,9 +39,17 @@ import java.util.stream.Stream;
  * {"fluid": "minecraft:water", "amount": 1000}
  * {"chemical": "mekanism:oxygen", "amount": 500}
  * {"ae": {"key": {...}, "amount": 8}}
+ * {"item": "minecraft:wither_skeleton_skull", "count": 3, "chance": 0.8}
  * </pre>
+ *
+ * <p>{@code chance} is the probability this entry takes part in a run, in {@code [0, 1]}; omitted it
+ * means {@code 1}. On an input it decides whether the entry is <em>consumed</em> — it still has to be
+ * present to start the craft, so a {@code 0} chance entry works as a catalyst. On an output it decides
+ * whether the entry is produced at all. The roll happens once per run and covers every copy of it,
+ * which is what keeps a batch from being 100 independent gambles.</p>
  */
-public record GTReactionStack(Kind kind, ResourceLocation id, long amount, Optional<CompoundTag> tag) {
+public record GTReactionStack(Kind kind, ResourceLocation id, long amount, Optional<CompoundTag> tag,
+                              double chance) {
 
     public enum Kind {
         ITEM,
@@ -65,6 +73,7 @@ public record GTReactionStack(Kind kind, ResourceLocation id, long amount, Optio
     private static final String FIELD_COUNT = "count";
     private static final String FIELD_AMOUNT = "amount";
     private static final String FIELD_KEY = "key";
+    private static final String FIELD_CHANCE = "chance";
 
     /**
      * Marks an item entry as matching by id alone, ignoring data components.
@@ -141,9 +150,19 @@ public record GTReactionStack(Kind kind, ResourceLocation id, long amount, Optio
             // Only items carry components, so the flag is meaningless for the bulk kinds; ignoring it
             // there keeps a stray field from silently changing how a fluid is matched.
             boolean anyComponents = counted && isAnyComponents(ops, input);
+            double chance = readChance(ops, input);
 
             return id.apply2((value, count) -> new GTReactionStack(kind, value, count,
-                    anyComponents ? Optional.of(anyComponentsTag()) : Optional.empty()), size);
+                    anyComponents ? Optional.of(anyComponentsTag()) : Optional.empty(), chance), size);
+        }
+
+        /** Reads the {@code chance} field, falling back to a certainty when it is absent. */
+        private static <T> double readChance(DynamicOps<T> ops, MapLike<T> input) {
+            T element = input.get(FIELD_CHANCE);
+            if (element == null) {
+                return 1.0D;
+            }
+            return Codec.DOUBLE.parse(ops, element).result().orElse(1.0D);
         }
 
         /** Reads the {@code any_components} flag, tolerating its absence. */
@@ -170,13 +189,20 @@ public record GTReactionStack(Kind kind, ResourceLocation id, long amount, Optio
                 }
 
                 long size = tag1.contains(FIELD_AMOUNT) ? tag1.getLong(FIELD_AMOUNT) : 1L;
+                double chance = tag1.contains(FIELD_CHANCE) ? tag1.getDouble(FIELD_CHANCE) : 1.0D;
                 return DataResult.success(new GTReactionStack(
-                        Kind.AE, AE_PLACEHOLDER_ID, Math.max(1L, size), Optional.of(tag1.getCompound(FIELD_KEY))));
+                        Kind.AE, AE_PLACEHOLDER_ID, Math.max(1L, size), Optional.of(tag1.getCompound(FIELD_KEY)),
+                        chance));
             });
         }
 
         @Override
         public <T> RecordBuilder<T> encode(GTReactionStack stack, DynamicOps<T> ops, RecordBuilder<T> prefix) {
+            // Written only when it is not the default, so a recipe that never opted in keeps the
+            // exact shape it was authored with.
+            if (stack.chance() < 1.0D) {
+                prefix.add(FIELD_CHANCE, Codec.DOUBLE.encodeStart(ops, stack.chance()));
+            }
             switch (stack.kind()) {
                 case ITEM -> {
                     prefix.add(FIELD_ITEM, ResourceLocation.CODEC.encodeStart(ops, stack.id()));
@@ -236,7 +262,8 @@ public record GTReactionStack(Kind kind, ResourceLocation id, long amount, Optio
                     ResourceLocation id = buffer.readResourceLocation();
                     long amount = buffer.readVarLong();
                     CompoundTag tag = buffer.readNbt();
-                    return new GTReactionStack(kind, id, amount, Optional.ofNullable(tag));
+                    double chance = buffer.readDouble();
+                    return new GTReactionStack(kind, id, amount, Optional.ofNullable(tag), chance);
                 }
 
                 @Override
@@ -245,6 +272,7 @@ public record GTReactionStack(Kind kind, ResourceLocation id, long amount, Optio
                     buffer.writeResourceLocation(stack.id());
                     buffer.writeVarLong(stack.amount());
                     buffer.writeNbt(stack.tag().orElse(null));
+                    buffer.writeDouble(stack.chance());
                 }
             };
 
@@ -254,6 +282,20 @@ public record GTReactionStack(Kind kind, ResourceLocation id, long amount, Optio
         if (amount <= 0) {
             amount = 1L;
         }
+        // Same reasoning for the chance. NaN reads as "always" rather than as zero: a missing or
+        // malformed field must not silently turn an authored ingredient into a free one.
+        if (Double.isNaN(chance)) {
+            chance = 1.0D;
+        } else if (chance < 0.0D) {
+            chance = 0.0D;
+        } else if (chance > 1.0D) {
+            chance = 1.0D;
+        }
+    }
+
+    /** An entry that always takes part, the shape every caller written before chances existed uses. */
+    public GTReactionStack(Kind kind, ResourceLocation id, long amount, Optional<CompoundTag> tag) {
+        this(kind, id, amount, tag, 1.0D);
     }
 
     /** The item this stack names, or {@code null} when it is another kind or the id is unknown. */
@@ -273,6 +315,23 @@ public record GTReactionStack(Kind kind, ResourceLocation id, long amount, Optio
         return this.kind == Kind.ITEM
                 && this.tag.isPresent()
                 && this.tag.get().getBoolean(TAG_ANY_COMPONENTS);
+    }
+
+    /**
+     * Whether this entry takes part in a run, given one roll.
+     *
+     * <p>The roll has to be made once per run and shared by every copy of it — that is what makes a
+     * batch of ten either consume all ten copies' worth or none, rather than ten independent
+     * gambles. Callers therefore roll once and pass the result down, instead of calling this per
+     * copy.</p>
+     */
+    public boolean joins(double roll) {
+        return this.chance >= 1.0D || roll < this.chance;
+    }
+
+    /** This entry with a different chance, keeping everything else. */
+    public GTReactionStack withChance(double newChance) {
+        return new GTReactionStack(this.kind, this.id, this.amount, this.tag, newChance);
     }
 
     /**

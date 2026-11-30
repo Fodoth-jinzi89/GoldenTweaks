@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>奇点迭代 · 作物杂交路线</title>
+<style>
+  :root{
+    --panel:#2e2e2e; --panel-2:#272727; --line:#161616;
+    --bev-l:#5b5b5b; --bev-d:#0d0d0d;
+    --gold:#ffcf40; --red:#ff4d4d; --ink:#dcdcdc; --ok:#8dff6a; --blue:#8fc7ff; --amber:#ffbe5c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    background-color:#101012;
+    background-image:
+      linear-gradient(45deg,#181819 25%,transparent 25%,transparent 75%,#181819 75%),
+      linear-gradient(45deg,#181819 25%,transparent 25%,transparent 75%,#181819 75%);
+    background-size:18px 18px; background-position:0 0,9px 9px;
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .window{
+    width:1120px; max-width:100%;
+    background:var(--panel); display:grid; grid-template-rows:auto 1fr auto;
+    border:3px solid; border-color:var(--bev-l) var(--bev-d) var(--bev-d) var(--bev-l);
+    box-shadow:0 0 0 4px #000, 0 18px 44px rgba(0,0,0,.75);
+    overflow:hidden; text-shadow:1px 1px 0 #000;
+  }
+  .title{
+    background:
+      repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px),
+      repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px),
+      linear-gradient(#3c3c3c,#242424);
+    border-bottom:3px solid #060606;
+    box-shadow:inset 0 -3px 0 #4a4a4a, inset 0 3px 0 rgba(255,255,255,.05);
+    padding:13px 22px 12px; color:#fff;
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+  }
+  .title h1{font-size:22px; font-weight:800; color:var(--gold); text-shadow:2px 2px 0 #000;}
+  .title h1 small{display:block; margin-top:3px; font-size:11px; font-weight:600; letter-spacing:.24em; color:#b9b9b9; text-shadow:1px 1px 0 #000;}
+  .stats{display:flex; gap:8px; flex:none;}
+  .stat{background:#1b1b1b; border:2px solid; border-color:#4a4a4a #050505 #050505 #4a4a4a; padding:5px 10px; text-align:center; min-width:96px; color:#e6e6e6; text-shadow:1px 1px 0 #000;}
+  .stat b{display:block; font-size:12.5px; font-weight:800; color:var(--ok);}
+  .stat span{font-size:10px; letter-spacing:.08em; color:#a6a6a6;}
+  .wrap{padding:11px 12px; min-height:0;}
+  .box{border:2px solid; border-color:var(--bev-d) var(--bev-l) var(--bev-l) var(--bev-d); background:var(--panel-2); margin-bottom:12px;}
+  .box:last-child{margin-bottom:0;}
+  .box h2{
+    background:#3f3f3f; box-shadow:inset 0 2px 0 #5c5c5c, inset 0 -2px 0 #1a1a1a;
+    color:#ececec; font-size:11.5px; font-weight:800; letter-spacing:.05em;
+    padding:6px 10px; border-bottom:1px solid #111;
+  }
+  .box h2 em{float:right; font-style:normal; font-weight:600; font-size:10px; color:#9a9a9a;}
+  table{width:100%; border-collapse:collapse; table-layout:fixed;
+        border:2px solid; border-color:var(--bev-d) var(--bev-l) var(--bev-l) var(--bev-d);}
+  thead th{background:#3f3f3f; box-shadow:inset 0 2px 0 #5c5c5c, inset 0 -2px 0 #1a1a1a;
+           color:#ececec; text-shadow:1px 1px 0 #000; font-size:11.5px; font-weight:800;
+           letter-spacing:.03em; padding:6px 5px; border:1px solid #111;}
+  tbody td{padding:6px 9px; border:1px solid var(--line); font-size:12.5px; color:var(--ink);
+           text-shadow:1px 1px 0 #000; vertical-align:middle;}
+  tbody tr:nth-child(odd){background:var(--panel);}
+  tbody tr:nth-child(even){background:var(--panel-2);}
+  .c{text-align:center;} .l{text-align:left;}
+  .slot{width:26px; height:26px; margin:0 auto; line-height:26px; text-align:center; background:#1c1c1c;
+        box-shadow:inset 2px 2px 0 #080808, inset -2px -2px 0 #4a4a4a; color:var(--gold);
+        font-weight:800; font-size:12px; text-shadow:1px 1px 0 #000;}
+  .mode{font-weight:800; font-size:12.5px; color:#f2f2f2;}
+  .mode i{display:block; font-style:normal; font-size:9.5px; font-weight:600; color:#9a9a9a; margin-top:1px;}
+  td.n{text-align:center; font-weight:800; font-family:"Consolas",monospace; font-size:12.5px;}
+  td.n.g{color:#8dff6a;} td.n.o{color:#ffbe5c;} td.n.r{color:#ff8a7a;}
+  .pair{font-weight:800; font-family:"Consolas",monospace; color:#fff; font-size:12.5px;}
+  .pair b{color:var(--gold);}
+  .out{font-family:"Consolas",monospace; font-size:12px; color:#d8d8d8;}
+  .out b{color:#8dff6a;}
+  .tag{display:inline-block; padding:0 5px; margin-right:6px; background:#1c1c1c;
+       box-shadow:inset 1px 1px 0 #080808, inset -1px -1px 0 #4a4a4a;
+       color:var(--gold); font-weight:800; font-size:11px;}
+  .notes{background:#1b1d21;
+         background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px);
+         border-top:3px solid #050505; box-shadow:inset 0 3px 0 rgba(255,255,255,.04);
+         padding:9px 20px 11px; color:#c6c6c6; font-size:11.5px; line-height:1.85; text-shadow:1px 1px 0 #000;}
+  .notes p{margin-bottom:2px;}
+  .notes i{color:var(--gold); font-style:normal; font-weight:700;}
+  .notes em{color:var(--ok); font-style:normal; font-weight:700;}
+  .notes s{color:var(--blue); text-decoration:none; font-weight:700;}
+
+  /* 截图模式：地址带 ?shot 时启用，去掉页面背景与投影，只留下窗口本体。 */
+  .shot body{padding:0; background:none;}
+  .shot .window{box-shadow:none;}
+</style>
+<script>
+  if (location.search.includes('shot')) {
+    document.documentElement.classList.add('shot');
+  }
+</script>
+</head>
+<body>
+<div class="window">
+
+  <div class="title">
+    <h1>作物杂交路线
+      <small>CROP HYBRIDIZATION · MIO_ICIF</small>
+    </h1>
+    <div class="stats">
+      <div class="stat"><b>10</b><span>需杂交作物</span></div>
+      <div class="stat"><b>5</b><span>亲本种类</span></div>
+      <div class="stat"><b>4 组</b><span>并行摆法</span></div>
+    </div>
+  </div>
+
+  <div class="wrap">
+
+    <div class="box">
+      <h2>新作物 · 最优亲本 <em>穷举 20 种基础作物的全部配对，含自交</em></h2>
+      <table>
+        <colgroup>
+          <col style="width:52px"><col style="width:190px"><col style="width:250px">
+          <col style="width:130px"><col style="width:1fr">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="c">#</th><th class="l">新作物</th><th class="l">最优亲本</th>
+            <th class="c">概率</th><th class="l">备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c"><div class="slot">1</div></td>
+            <td><div class="mode">aurelia<i>金</i></div></td>
+            <td><span class="pair"><b>锡</b> × <b>锡</b></span></td>
+            <td class="n g">2.66%</td>
+            <td>锡 × 铅 同概率</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">2</div></td>
+            <td><div class="mode">shining<i>银</i></div></td>
+            <td><span class="pair"><b>锡</b> × <b>锡</b></span></td>
+            <td class="n g">2.66%</td>
+            <td>锡 × 铅 同概率</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">3</div></td>
+            <td><div class="mode">blackthorn<i>黑刺</i></div></td>
+            <td><span class="pair"><b>玫瑰</b> × <b>玫瑰</b></span></td>
+            <td class="n g">3.06%</td>
+            <td>全表最高</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">4</div></td>
+            <td><div class="mode">cyazint<i>蓝花</i></div></td>
+            <td><span class="pair"><b>蒲公英</b> × <b>蒲公英</b></span></td>
+            <td class="n g">2.35%</td>
+            <td>玫瑰 × 蒲公英 2.32%</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">5</div></td>
+            <td><div class="mode">tulip<i>郁金香</i></div></td>
+            <td><span class="pair"><b>蒲公英</b> × <b>蒲公英</b></span></td>
+            <td class="n g">2.35%</td>
+            <td>玫瑰 × 蒲公英 2.32%</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">6</div></td>
+            <td><div class="mode">venomilia<i>毒花</i></div></td>
+            <td><span class="pair"><b>蒲公英</b> × <b>蒲公英</b></span></td>
+            <td class="n o">1.10%</td>
+            <td>全表最低</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">7</div></td>
+            <td><div class="mode">redwheat<i>红麦</i></div></td>
+            <td><span class="pair"><b>玫瑰</b> × <b>玫瑰</b></span></td>
+            <td class="n o">1.38%</td>
+            <td>玫瑰 × 锡 1.24%</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">8</div></td>
+            <td><div class="mode">flax<i>亚麻</i></div></td>
+            <td><span class="pair"><b>甘蔗</b> × <b>甘蔗</b></span></td>
+            <td class="n o">1.14%</td>
+            <td>甘蔗 × 锡 0.90%</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">9</div></td>
+            <td><div class="mode">stickreed<i>树脂甘蔗</i></div></td>
+            <td><span class="pair"><b>甘蔗</b> × <b>甘蔗</b></span></td>
+            <td class="n g">1.79%</td>
+            <td>甘蔗 × 锡 1.28%</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">10</div></td>
+            <td><div class="mode">hops<i>啤酒花</i></div></td>
+            <td><span class="pair"><b>下界疣</b> × <b>下界疣</b></span></td>
+            <td class="n g">2.27%</td>
+            <td>下界疣 × 铀 2.01%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="box">
+      <h2>四组并行摆法 <em>同种围一圈、中间留空，四组同时挂机</em></h2>
+      <table>
+        <colgroup>
+          <col style="width:52px"><col style="width:190px"><col style="width:1fr">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="c">组</th><th class="l">配对</th><th class="l">产出</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c"><span class="tag">A</span></td>
+            <td><span class="pair"><b>锡</b> × <b>锡</b></span></td>
+            <td><span class="out"><b>aurelia 2.66%</b> · <b>shining 2.66%</b> · redwheat 1.12%</span></td>
+          </tr>
+          <tr>
+            <td class="c"><span class="tag">B</span></td>
+            <td><span class="pair"><b>玫瑰</b> × <b>玫瑰</b></span></td>
+            <td><span class="out"><b>blackthorn 3.06%</b> · <b>cyazint 2.29%</b> · <b>tulip 2.29%</b> · redwheat 1.38% · venomilia 1.07%</span></td>
+          </tr>
+          <tr>
+            <td class="c"><span class="tag">C</span></td>
+            <td><span class="pair"><b>甘蔗</b> × <b>甘蔗</b></span></td>
+            <td><span class="out"><b>stickreed 1.79%</b> · <b>flax 1.14%</b> · aurelia/shining 各 0.82%</span></td>
+          </tr>
+          <tr>
+            <td class="c"><span class="tag">D</span></td>
+            <td><span class="pair"><b>下界疣</b> × <b>下界疣</b></span></td>
+            <td><span class="out"><b>hops 2.27%</b></span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <div class="notes">
+    <p><i>为什么全用自交：</i>评分里同种直接返回 <b>500</b>，异种配对两边分数都低、权重摊得更平，反而不容易抽中。所以<b>别混种，同种围一圈最好</b>。</p>
+    <p><s>B 组用玫瑰而非蒲公英：</s>单看 cyazint/tulip/venomilia，蒲公英自交略高（2.35 / 2.35 / 1.10）；但玫瑰能同时给 <b>blackthorn 3.06%</b>（全表最高），一组覆盖 5 种更划算。</p>
+    <p><em>触发条件：</em>空杂交位周围至少 2 个长到收获阶段的非杂草作物，每 tick 有 <b>1/3</b> 概率尝试。按 2.66% 算，平均约 <b>5.6 秒</b>出一次。</p>
+  </div>
+
+</div>
+</body>
+</html>

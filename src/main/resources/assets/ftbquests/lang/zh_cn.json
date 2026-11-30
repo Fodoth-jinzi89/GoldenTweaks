@@ -1,5 +1,7 @@
 {
   "ftbquests": "FTB 任务",
+  "ftbquests.task.ftbquests": "任务",
+  "ftbquests.reward.ftbquests": "奖励",
   "block.ftbquests.screen.missing_data": "损坏的方块 / 数据缺失！",
   "block.ftbquests.aux_task_screen": "任务屏幕",
   "block.ftbquests.screen_1": "任务屏幕 (1x1)",

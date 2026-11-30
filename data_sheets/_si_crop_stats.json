@@ -1,0 +1,511 @@
+{
+  "PlantAurelia": {
+    "id": "aurelia",
+    "traits": [
+      "Gold",
+      "Leaves",
+      "Metal"
+    ],
+    "stats": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      0
+    ]
+  },
+  "PlantBeetroot": {
+    "id": "beetroot",
+    "traits": [
+      "Red",
+      "Food",
+      "Beetroot"
+    ],
+    "stats": [
+      1,
+      0,
+      4,
+      0,
+      1,
+      2
+    ]
+  },
+  "PlantBlackthorn": {
+    "id": "blackthorn",
+    "traits": [
+      "Black",
+      "Flower",
+      "Rose"
+    ],
+    "stats": [
+      2,
+      1,
+      1,
+      0,
+      5,
+      1
+    ]
+  },
+  "PlantBrownMushroom": {
+    "id": "brownMushroom",
+    "traits": [
+      "Brown",
+      "Food",
+      "Mushroom"
+    ],
+    "stats": [
+      2,
+      0,
+      4,
+      0,
+      0,
+      4
+    ]
+  },
+  "PlantCarrots": {
+    "id": "carrots",
+    "traits": [
+      "Orange",
+      "Food",
+      "Carrots"
+    ],
+    "stats": [
+      2,
+      0,
+      4,
+      0,
+      0,
+      2
+    ]
+  },
+  "PlantCocoa": {
+    "id": "cocoa",
+    "traits": [
+      "Brown",
+      "Food",
+      "Stem"
+    ],
+    "stats": [
+      3,
+      1,
+      3,
+      0,
+      4,
+      0
+    ]
+  },
+  "PlantCoffee": {
+    "id": "coffee",
+    "traits": [
+      "Leaves",
+      "Ingredient",
+      "Beans"
+    ],
+    "stats": [
+      2,
+      1,
+      4,
+      1,
+      2,
+      0
+    ]
+  },
+  "PlantCyazint": {
+    "id": "cyazint",
+    "traits": [
+      "Blue",
+      "Flower"
+    ],
+    "stats": [
+      2,
+      1,
+      1,
+      0,
+      5,
+      1
+    ]
+  },
+  "PlantCyprium": {
+    "id": "cyprium",
+    "traits": [
+      "Orange",
+      "Leaves",
+      "Metal"
+    ],
+    "stats": [
+      2,
+      2,
+      0,
+      0,
+      1,
+      0
+    ]
+  },
+  "PlantDandelion": {
+    "id": "dandelion",
+    "traits": [
+      "Yellow",
+      "Flower"
+    ],
+    "stats": [
+      2,
+      1,
+      1,
+      0,
+      5,
+      1
+    ]
+  },
+  "PlantFerru": {
+    "id": "ferru",
+    "traits": [
+      "Gray",
+      "Leaves",
+      "Metal"
+    ],
+    "stats": [
+      2,
+      2,
+      0,
+      0,
+      1,
+      0
+    ]
+  },
+  "PlantFlax": {
+    "id": "flax",
+    "traits": [
+      "Silk",
+      "Vine",
+      "Addictive"
+    ],
+    "stats": [
+      2,
+      1,
+      1,
+      2,
+      0,
+      1
+    ]
+  },
+  "PlantHops": {
+    "id": "hops",
+    "traits": [
+      "Green",
+      "Ingredient",
+      "Wheat"
+    ],
+    "stats": [
+      5,
+      2,
+      2,
+      0,
+      1,
+      1
+    ]
+  },
+  "PlantMelon": {
+    "id": "melon",
+    "traits": [
+      "Green",
+      "Food",
+      "Stem"
+    ],
+    "stats": [
+      2,
+      0,
+      4,
+      0,
+      2,
+      0
+    ]
+  },
+  "PlantNetherWart": {
+    "id": "netherwart",
+    "traits": [
+      "Red",
+      "Nether",
+      "Ingredient",
+      "Soulsand"
+    ],
+    "stats": [
+      5,
+      4,
+      2,
+      0,
+      2,
+      1
+    ]
+  },
+  "PlantPlumbiscus": {
+    "id": "plumbiscus",
+    "traits": [
+      "Dense",
+      "Leaves",
+      "Metal"
+    ],
+    "stats": [
+      2,
+      2,
+      0,
+      0,
+      1,
+      0
+    ]
+  },
+  "PlantPotato": {
+    "id": "potato",
+    "traits": [
+      "Yellow",
+      "Food",
+      "Potato"
+    ],
+    "stats": [
+      2,
+      0,
+      4,
+      0,
+      0,
+      2
+    ]
+  },
+  "PlantPumpkin": {
+    "id": "pumpkin",
+    "traits": [
+      "Orange",
+      "Decoration",
+      "Stem"
+    ],
+    "stats": [
+      1,
+      0,
+      1,
+      0,
+      3,
+      1
+    ]
+  },
+  "PlantRedMushroom": {
+    "id": "redMushroom",
+    "traits": [
+      "Red",
+      "Food",
+      "Mushroom"
+    ],
+    "stats": [
+      2,
+      0,
+      4,
+      0,
+      0,
+      4
+    ]
+  },
+  "PlantRedwheat": {
+    "id": "redwheat",
+    "traits": [
+      "Red",
+      "Redstone",
+      "Wheat"
+    ],
+    "stats": [
+      2,
+      3,
+      0,
+      0,
+      2,
+      0
+    ]
+  },
+  "PlantReed": {
+    "id": "reed",
+    "traits": [
+      "Reed"
+    ],
+    "stats": [
+      2,
+      0,
+      0,
+      1,
+      0,
+      2
+    ]
+  },
+  "PlantRose": {
+    "id": "rose",
+    "traits": [
+      "Red",
+      "Flower",
+      "Rose"
+    ],
+    "stats": [
+      2,
+      1,
+      1,
+      0,
+      5,
+      1
+    ]
+  },
+  "PlantShining": {
+    "id": "shining",
+    "traits": [
+      "Silver",
+      "Leaves",
+      "Metal"
+    ],
+    "stats": [
+      2,
+      2,
+      0,
+      0,
+      2,
+      0
+    ]
+  },
+  "PlantStagnium": {
+    "id": "stagnium",
+    "traits": [
+      "Shiny",
+      "Leaves",
+      "Metal"
+    ],
+    "stats": [
+      2,
+      2,
+      0,
+      0,
+      1,
+      0
+    ]
+  },
+  "PlantStickreed": {
+    "id": "stickreed",
+    "traits": [
+      "Reed",
+      "Resin"
+    ],
+    "stats": [
+      4,
+      2,
+      0,
+      1,
+      0,
+      1
+    ]
+  },
+  "PlantTerraWart": {
+    "id": "terrawart",
+    "traits": [
+      "Blue",
+      "Aether",
+      "Consumable",
+      "Snow"
+    ],
+    "stats": [
+      5,
+      2,
+      4,
+      0,
+      3,
+      0
+    ]
+  },
+  "PlantTitanium": {
+    "id": "PlantTitanium",
+    "traits": [],
+    "stats": [
+      4,
+      0,
+      3,
+      0,
+      1,
+      0
+    ]
+  },
+  "PlantTulip": {
+    "id": "tulip",
+    "traits": [
+      "Purple",
+      "Flower",
+      "Tulip"
+    ],
+    "stats": [
+      2,
+      1,
+      1,
+      0,
+      5,
+      1
+    ]
+  },
+  "PlantUranium": {
+    "id": "PlantUranium",
+    "traits": [],
+    "stats": [
+      4,
+      0,
+      3,
+      0,
+      1,
+      0
+    ]
+  },
+  "PlantVenomilia": {
+    "id": "venomilia",
+    "traits": [
+      "Purple",
+      "Flower",
+      "Tulip",
+      "Poison"
+    ],
+    "stats": [
+      3,
+      3,
+      1,
+      3,
+      3,
+      3
+    ]
+  },
+  "PlantWeed": {
+    "id": "weed",
+    "traits": [
+      "Weed",
+      "Bad"
+    ],
+    "stats": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      5
+    ]
+  },
+  "PlantWheat": {
+    "id": "wheat",
+    "traits": [
+      "Yellow",
+      "Food",
+      "Wheat"
+    ],
+    "stats": [
+      1,
+      0,
+      4,
+      0,
+      0,
+      2
+    ]
+  },
+  "PlantEatingPlant": {
+    "id": "eatingplant",
+    "traits": [
+      "Bad",
+      "Food"
+    ],
+    "stats": null
+  }
+}

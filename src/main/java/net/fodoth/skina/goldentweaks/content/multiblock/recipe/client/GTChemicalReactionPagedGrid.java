@@ -38,16 +38,27 @@ import org.jetbrains.annotations.Nullable;
  */
 public class GTChemicalReactionPagedGrid extends Widget {
 
-    private static final int TRACK_COLOUR = 0xFF373737;
-    private static final int TRACK_BORDER_COLOUR = 0xFF8B8B8B;
-    private static final int MARKER_COLOUR = 0xFFC6C6C6;
-    private static final int MARKER_MIN_HEIGHT = 14;
-    private static final int FRAME_FILL_COLOUR = 0xFF8B8B8B;
-    private static final int FRAME_BORDER_COLOUR = 0xFF373737;
+    /** Scrollbar colours, shared with other pages that grow a bar of their own. */
+    public static final int TRACK_COLOUR = 0xFF373737;
 
-    private final List<EmiIngredient> stacks;
+    private static final int TRACK_BORDER_COLOUR = 0xFF8B8B8B;
+
+    public static final int MARKER_COLOUR = 0xFFC6C6C6;
+    private static final int MARKER_MIN_HEIGHT = 14;
+    /**
+     * The well a grid is drawn in: a light fill with a darker border, the same two-tone vanilla
+     * slots use.
+     *
+     * <p>Public because other pages copy the look — the structure preview's candidate column is
+     * meant to read as the same kind of box, and sharing the numbers is what keeps them identical.</p>
+     */
+    public static final int FRAME_FILL_COLOUR = 0xFF8B8B8B;
+
+    public static final int FRAME_BORDER_COLOUR = 0xFF373737;
+
+    private List<EmiIngredient> stacks;
     /** The data-pack entries behind {@link #stacks}, one for one; they carry the kind and amount. */
-    private final List<GTReactionStack> entries;
+    private List<GTReactionStack> entries;
     private final int x;
     private final int y;
     private final List<PagedSlot> slots = new ArrayList<>();
@@ -75,6 +86,21 @@ public class GTChemicalReactionPagedGrid extends Widget {
             slot.drawBack(false);
             this.slots.add(slot);
         }
+        applyPage();
+    }
+
+    /**
+     * Replaces what the grid shows without rebuilding it.
+     *
+     * <p>Used by the structure page, whose material list changes while the page stays open: the
+     * slots belong to EMI and are already registered, so replacing the data behind them is the only
+     * way to update the list without losing the widgets.</p>
+     */
+    public void setContents(List<EmiIngredient> newStacks, List<GTReactionStack> newEntries) {
+        this.stacks = List.copyOf(newStacks);
+        this.entries = List.copyOf(newEntries);
+        // The old page may no longer exist once the list shrinks.
+        this.page = Math.min(this.page, pageCount() - 1);
         applyPage();
     }
 

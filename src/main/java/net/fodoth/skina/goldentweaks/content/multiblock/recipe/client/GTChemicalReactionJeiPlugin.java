@@ -53,14 +53,21 @@ public final class GTChemicalReactionJeiPlugin implements IModPlugin {
             return;
         }
         var guiHelper = registration.getJeiHelpers().getGuiHelper();
-        registration.addRecipeCategories(
-                new GTChemicalReactionJeiCategory(guiHelper),
-                new GTChemicalReactionJeiCategory(guiHelper,
-                        GTChemicalReactionJeiCategory.ADVANCED_TYPE, "advanced_chemical_reaction",
-                        new ItemStack(GTAdvancedChemicalReactorMultiblock.MACHINE_ITEM.get())),
-                new GTChemicalReactionJeiCategory(guiHelper,
-                        GTChemicalReactionJeiCategory.VACUUM_TYPE, "vacuum_cooling",
-                        new ItemStack(GTVacuumCoolerMultiblock.MACHINE_ITEM.get())));
+        var categories = new java.util.ArrayList<mezz.jei.api.recipe.category.IRecipeCategory<?>>();
+        categories.add(new GTChemicalReactionJeiCategory(guiHelper));
+        categories.add(new GTChemicalReactionJeiCategory(guiHelper,
+                GTChemicalReactionJeiCategory.ADVANCED_TYPE, "advanced_chemical_reaction",
+                new ItemStack(GTAdvancedChemicalReactorMultiblock.MACHINE_ITEM.get())));
+        categories.add(new GTChemicalReactionJeiCategory(guiHelper,
+                GTChemicalReactionJeiCategory.VACUUM_TYPE, "vacuum_cooling",
+                new ItemStack(GTVacuumCoolerMultiblock.MACHINE_ITEM.get())));
+        // Only when LDLib2 is present: the structure page is built out of its scene element, and
+        // registering the class without it would throw while the category is constructed.
+        if (GTStructurePages.available()) {
+            categories.add(new GTStructureJeiCategory(guiHelper, GTStructureJeiCategory.icon()));
+        }
+        registration.addRecipeCategories(categories.toArray(
+                new mezz.jei.api.recipe.category.IRecipeCategory<?>[0]));
     }
 
     @Override
@@ -81,6 +88,13 @@ public final class GTChemicalReactionJeiPlugin implements IModPlugin {
                 valuesOf(level, GTAdvancedChemicalReactionRecipes.TYPE.get()));
         registration.addRecipes(GTChemicalReactionJeiCategory.VACUUM_TYPE,
                 valuesOf(level, GTVacuumCoolingRecipes.TYPE.get()));
+
+        // The structure page exists only when its file was loaded; a missing one is skipped rather
+        // than turning into an empty category.
+        GTStructurePreview structure = GTStructureJeiCategory.page();
+        if (structure != null) {
+            registration.addRecipes(GTStructureJeiCategory.TYPE, List.of(structure));
+        }
     }
 
     @Override
@@ -103,6 +117,11 @@ public final class GTChemicalReactionJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(
                 new ItemStack(GTVacuumCoolerMultiblock.MACHINE_ITEM.get()),
                 GTChemicalReactionJeiCategory.VACUUM_TYPE);
+        // The structure page hangs off the basic kettle's item, so the shape is reachable from
+        // where a player looks for the machine.
+        registration.addRecipeCatalyst(
+                new ItemStack(GTChemicalReactorMultiblock.MACHINE_ITEM.get()),
+                GTStructureJeiCategory.TYPE);
     }
 
     /** The recipes of one type, as plain values. */

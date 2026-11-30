@@ -43,6 +43,17 @@ public final class GoldenTweaksClientConfig {
      * 对应的 mixin 也已删除。</p>
      */
     public static final ModConfigSpec.BooleanValue JEI_ASPECT_SCAN_SKIP_UID;
+
+    /**
+     * 类 Horizon 资源加载。
+     *
+     * <p>把多层资源包栈在一次重载内压成单层扁平索引，之后同一个路径只问真正能回答它的那一层，
+     * 而不是像原版那样从栈顶逐层探测。另含两条 Horizon 行为：胜者层读不出时回退到被它盖住的层
+     * （underlay），以及建索引时提前拒绝非法路径。</p>
+     *
+     * <p>只缓存「哪个包答得出」，资源内容仍是惰性的，不会把整套资源读进内存。</p>
+     */
+    public static final ModConfigSpec.BooleanValue HORIZON_RESOURCE_LOADING;
     /** 创造模式标签分组挪到重载之后的后台线程（先按注册顺序可见，随后自动排好序；省 2.65 秒主线程停顿）。 */
     public static final ModConfigSpec.BooleanValue EMI_DEFER_CREATIVE_GROUPS;
     /** mekanicalcreate 的两趟配方目录预计算（约 11 秒）挪到后台；刚进世界时这两类配方暂时看不到。 */
@@ -190,6 +201,21 @@ public final class GoldenTweaksClientConfig {
                 .translation(key("optimize_error_block"))
                 .comment(comment("optimize_error_block"))
                 .define("optimizeErrorBlock", true);
+
+        builder.pop();
+
+        /*
+         * 把未来带回现实
+         *
+         * 从"更快的 Minecraft"那几个项目里搬回来的做法。默认开启，出问题可以单独关。
+         */
+        builder.translation(key("category.future"));
+        builder.push("future");
+
+        HORIZON_RESOURCE_LOADING = builder
+                .translation(key("horizon_resource_loading"))
+                .comment(comment("horizon_resource_loading"))
+                .define("horizonResourceLoading", true);
 
         builder.pop();
 
@@ -404,6 +430,23 @@ public final class GoldenTweaksClientConfig {
     public static boolean isOptimizeErrorBlockEnabled() {
         if (!GTState.isReady()) return true;
         return OPTIMIZE_ERROR_BLOCK.get();
+    }
+
+    /**
+     * 类 Horizon 资源加载开关。
+     *
+     * <p>配置未就绪或根本没有客户端配置（专用服务器）时返回 false：资源管理器在两种环境下都会
+     * 运行，拿不到值就老实走原版路径。</p>
+     */
+    public static boolean isHorizonResourceLoadingEnabled() {
+        if (!GTState.isReady()) {
+            return false;
+        }
+        try {
+            return HORIZON_RESOURCE_LOADING.get();
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static String key(String path) {

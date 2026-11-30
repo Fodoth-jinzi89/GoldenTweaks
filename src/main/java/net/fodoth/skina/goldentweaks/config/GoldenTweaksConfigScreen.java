@@ -458,6 +458,18 @@ public class GoldenTweaksConfigScreen {
                     ORE_VEIN_FINDER_RADIUS, 2500, 0, 10000);
 
             // =========================================================
+            // 把未来带回现实
+            // =========================================================
+            Object future = getOrCreateCategory.invoke(
+                    builder,
+                    Component.translatable("config.goldentweaks.category.future")
+            );
+
+            ConfigScreenHelper.addBool(future, eb,
+                    "config.goldentweaks.horizon_resource_loading",
+                    HORIZON_RESOURCE_LOADING, true);
+
+            // =========================================================
             // Debug
             // =========================================================
             Object debug = getOrCreateCategory.invoke(

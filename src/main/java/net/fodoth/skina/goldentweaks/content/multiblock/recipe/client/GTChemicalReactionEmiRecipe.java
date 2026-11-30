@@ -90,7 +90,15 @@ public class GTChemicalReactionEmiRecipe implements EmiRecipe {
             EmiIngredient ingredient = GTReactionStacks.toEmiIngredient(stack, registries);
             // An unrepresentable entry (mod missing) still occupies its cell, otherwise the grid
             // would silently renumber and the page would disagree with the data pack.
-            converted.add(ingredient == null ? EmiStack.EMPTY : ingredient);
+            if (ingredient == null || ingredient == EmiStack.EMPTY) {
+                converted.add(EmiStack.EMPTY);
+                continue;
+            }
+            // EMI has a first-class notion of a probabilistic ingredient: it renders the chance and
+            // adds it to the tooltip on its own, so the number only has to be handed over.
+            converted.add(stack.chance() >= 1.0D
+                    ? ingredient
+                    : ingredient.setChance((float) stack.chance()));
         }
         return List.copyOf(converted);
     }

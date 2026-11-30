@@ -2,6 +2,7 @@ package net.fodoth.skina.goldentweaks.mixin.fix.emi;
 
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.search.EmiSearch;
+import net.fodoth.skina.goldentweaks.compat.emi.GTAliasSanitiser;
 import net.fodoth.skina.goldentweaks.compat.emi.GTEmiSearchEngine;
 import net.minecraft.client.searchtree.SuffixArray;
 import net.minecraft.network.chat.Component;
@@ -33,6 +34,9 @@ public abstract class EmiSearchMixin {
 
     @Inject(method = "bake", at = @At("HEAD"))
     private static void gt$beginBake(CallbackInfo ci) {
+        // 别名表里若留着 null，EMI 自己会在 alias.text() 上抛 NPE，整轮重载记为
+        // "Critical error occured during reload"、搜索索引建不起来。先摘掉。
+        GTAliasSanitiser.removeNulls();
         GTEmiSearchEngine.beginBake(GTEmiSearchEngine.fastSearch());
     }
 

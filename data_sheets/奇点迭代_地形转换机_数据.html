@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>奇点迭代 · 地形转换机</title>
+<style>
+  :root{
+    --panel:#2e2e2e; --panel-2:#272727; --line:#161616;
+    --bev-l:#5b5b5b; --bev-d:#0d0d0d;
+    --gold:#ffcf40; --red:#ff4d4d; --ink:#dcdcdc; --ok:#8dff6a; --blue:#8fc7ff; --amber:#ffbe5c;
+    --purple:#b48cff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    background-color:#101012;
+    background-image:
+      linear-gradient(45deg,#181819 25%,transparent 25%,transparent 75%,#181819 75%),
+      linear-gradient(45deg,#181819 25%,transparent 25%,transparent 75%,#181819 75%);
+    background-size:18px 18px; background-position:0 0,9px 9px;
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .window{
+    width:1200px; max-width:100%;
+    background:var(--panel); display:grid; grid-template-rows:auto 1fr auto;
+    border:3px solid; border-color:var(--bev-l) var(--bev-d) var(--bev-d) var(--bev-l);
+    box-shadow:0 0 0 4px #000, 0 18px 44px rgba(0,0,0,.75);
+    overflow:hidden; text-shadow:1px 1px 0 #000;
+  }
+  .title{
+    background:
+      repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px),
+      repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px),
+      linear-gradient(#3c3c3c,#242424);
+    border-bottom:3px solid #060606;
+    box-shadow:inset 0 -3px 0 #4a4a4a, inset 0 3px 0 rgba(255,255,255,.05);
+    padding:13px 22px 12px; color:#fff;
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+  }
+  .title h1{font-size:23px; font-weight:800; color:var(--gold); text-shadow:2px 2px 0 #000;}
+  .title h1 small{display:block; margin-top:3px; font-size:11px; font-weight:600; letter-spacing:.24em; color:#b9b9b9; text-shadow:1px 1px 0 #000;}
+  .stats{display:flex; gap:8px; flex:none;}
+  .stat{background:#1b1b1b; border:2px solid; border-color:#4a4a4a #050505 #050505 #4a4a4a; padding:5px 10px; text-align:center; min-width:104px; color:#e6e6e6; text-shadow:1px 1px 0 #000;}
+  .stat b{display:block; font-size:12.5px; font-weight:800; color:var(--ok);}
+  .stat span{font-size:10px; letter-spacing:.08em; color:#a6a6a6;}
+  .wrap{padding:11px 12px; min-height:0;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;}
+  .box{border:2px solid; border-color:var(--bev-d) var(--bev-l) var(--bev-l) var(--bev-d); background:var(--panel-2); margin-bottom:12px;}
+  .grid2 .box{margin-bottom:0;}
+  .box h2{
+    background:#3f3f3f; box-shadow:inset 0 2px 0 #5c5c5c, inset 0 -2px 0 #1a1a1a;
+    color:#ececec; font-size:11.5px; font-weight:800; letter-spacing:.05em;
+    padding:6px 10px; border-bottom:1px solid #111;
+  }
+  .box h2 em{float:right; font-style:normal; font-weight:600; font-size:10px; color:#9a9a9a;}
+  .box .body{padding:9px 12px 11px; font-size:12.5px; color:var(--ink); line-height:1.95;}
+  .kv{display:flex; justify-content:space-between; gap:14px; border-bottom:1px dashed #3a3a3a; padding:2px 0;}
+  .kv:last-child{border-bottom:0;}
+  .kv span{color:#a9a9a9;}
+  .kv b{color:#fff; font-weight:800; font-family:"Consolas",monospace;}
+  .kv b.g{color:var(--ok);} .kv b.o{color:var(--amber);} .kv b.b{color:var(--blue);} .kv b.r{color:var(--red);}
+  .kv b.p{color:var(--purple);}
+  table{width:100%; border-collapse:collapse; table-layout:fixed;
+        border:2px solid; border-color:var(--bev-d) var(--bev-l) var(--bev-l) var(--bev-d);}
+  thead th{background:#3f3f3f; box-shadow:inset 0 2px 0 #5c5c5c, inset 0 -2px 0 #1a1a1a;
+           color:#ececec; text-shadow:1px 1px 0 #000; font-size:11.5px; font-weight:800;
+           letter-spacing:.03em; padding:6px 5px; border:1px solid #111;}
+  tbody td{padding:6px 8px; border:1px solid var(--line); font-size:12.5px; color:var(--ink);
+           text-shadow:1px 1px 0 #000; vertical-align:middle;}
+  tbody tr:nth-child(odd){background:var(--panel);}
+  tbody tr:nth-child(even){background:var(--panel-2);}
+  tbody tr.hot{background:#3a3324;}
+  .c{text-align:center;} .l{text-align:left;}
+  .slot{width:26px; height:26px; margin:0 auto; line-height:26px; text-align:center; background:#1c1c1c;
+        box-shadow:inset 2px 2px 0 #080808, inset -2px -2px 0 #4a4a4a; color:var(--gold);
+        font-weight:800; font-size:12px; text-shadow:1px 1px 0 #000;}
+  .mode{font-weight:800; font-size:12.5px; color:#f2f2f2;}
+  .mode i{display:block; font-style:normal; font-size:9.5px; font-weight:600; color:#9a9a9a; margin-top:1px;}
+  td.n{text-align:center; font-weight:800; font-family:"Consolas",monospace; font-size:12.5px;}
+  td.n.g{color:#8dff6a;} td.n.o{color:#ffbe5c;} td.n.r{color:#ff8a7a;} td.n.b{color:#8fc7ff;}
+  .arrow{color:#7a7a7a; font-family:"Consolas",monospace;}
+  .tag{display:inline-block; padding:0 5px; background:#1c1c1c;
+       box-shadow:inset 1px 1px 0 #080808, inset -1px -1px 0 #4a4a4a;
+       color:var(--gold); font-weight:800; font-size:11px;}
+  .formula{
+    background:#161616; border:1px solid #333; padding:8px 11px; margin:4px 0 8px;
+    font-family:"Consolas",monospace; font-size:12px; color:#cfcfcf; line-height:1.85;
+  }
+  .formula em{color:var(--gold); font-style:normal; font-weight:700;}
+  .formula b{color:var(--ok);}
+  .notes{background:#1b1d21;
+         background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px);
+         border-top:3px solid #050505; box-shadow:inset 0 3px 0 rgba(255,255,255,.04);
+         padding:10px 20px 12px; color:#c6c6c6; font-size:11.5px; line-height:1.9; text-shadow:1px 1px 0 #000;}
+  .notes p{margin-bottom:3px;}
+  .notes i{color:var(--gold); font-style:normal; font-weight:700;}
+  .notes em{color:var(--ok); font-style:normal; font-weight:700;}
+  .notes u{color:var(--red); text-decoration:none; font-weight:700;}
+  .notes s{color:var(--blue); text-decoration:none; font-weight:700;}
+
+  /* 截图模式：地址带 ?shot 时启用，去掉页面背景与投影，只留下窗口本体。 */
+  .shot body{padding:0; background:none;}
+  .shot .window{box-shadow:none;}
+</style>
+<script>
+  if (location.search.includes('shot')) {
+    document.documentElement.classList.add('shot');
+  }
+</script>
+</head>
+<body>
+<div class="window">
+
+  <div class="title">
+    <h1>地形转换机
+      <small>TERRAFORMER · BLOCK_TERRA_ELC · 无界面</small>
+    </h1>
+    <div class="stats">
+      <div class="stat"><b>HV 512</b><span>输入电压</span></div>
+      <div class="stat"><b>100,000 EU</b><span>储能</span></div>
+      <div class="stat"><b>128 格</b><span>默认半径</span></div>
+      <div class="stat"><b>6 种</b><span>模板</span></div>
+    </div>
+  </div>
+
+  <div class="wrap">
+
+    <div class="grid2">
+      <div class="box">
+        <h2>使用方式</h2>
+        <div class="body">
+          <div class="kv"><span>机器界面</span><b class="r">没有</b></div>
+          <div class="kv"><span>插入模板</span><b class="g">手持模板右键</b></div>
+          <div class="kv"><span>取出模板</span><b class="b">潜行 + 右键</b></div>
+          <div class="kv"><span>停止</span><b class="o">红石信号</b></div>
+          <div class="kv"><span>过压</span><b class="r">高于 HV 会爆炸</b></div>
+          <div class="kv"><span>范围</span><b>默认半径 128 格</b></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>工作条件 · 三个隐藏限制</h2>
+        <div class="body">
+          <div class="kv"><span>必须插模板</span><b>空模板不工作</b></div>
+          <div class="kv"><span>附近要有玩家</span><b class="o">128 格内</b></div>
+          <div class="kv"><span>垂直范围</span><b class="o">√半径 ≈ 11 格</b></div>
+          <div class="kv"><span>扫描方式</span><b>从中心螺旋扩散</b></div>
+          <div class="kv"><span>每批</span><b>10 方块 / 跳 2 tick</b></div>
+          <div class="kv"><span>空转耗电</span><b>100 EU/t</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>六种模板的实际转换 <em>代码里的 getXxxTargetState</em></h2>
+      <table>
+        <colgroup>
+          <col style="width:52px"><col style="width:150px"><col style="width:120px">
+          <col style="width:300px"><col style="width:1fr">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="c">#</th><th class="l">模板</th><th class="c">耗电 EU/t</th>
+            <th class="l">原方块 → 新方块</th><th class="l">说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c"><div class="slot">1</div></td>
+            <td><div class="mode">耕作<i>Cultivation</i></div></td>
+            <td class="n o">400</td>
+            <td><span class="arrow">#c:sand</span> → 草方块<br><span class="arrow">#c:dirt</span> → 草方块</td>
+            <td>沙和土都能转</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">2</div></td>
+            <td><div class="mode">沙化<i>Desertification</i></div></td>
+            <td class="n g">80</td>
+            <td><span class="arrow">#c:dirt</span> → 沙子<br><span class="arrow">可替换石 / 圆石</span> → 砂岩<br><span class="arrow">植物</span> → 空气</td>
+            <td>最便宜之一</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">3</div></td>
+            <td><div class="mode">灌溉<i>Irrigation</i></div></td>
+            <td class="n b">160</td>
+            <td><span class="arrow">#c:sand</span> → 草方块</td>
+            <td>只转沙，不转土</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">4</div></td>
+            <td><div class="mode">冰冻<i>Chilling</i></div></td>
+            <td class="n g">80</td>
+            <td><span class="arrow">任意流体方块</span> → 冰<br><span class="arrow">泥土类</span> → 保持不变</td>
+            <td>最便宜之一</td>
+          </tr>
+          <tr class="hot">
+            <td class="c"><div class="slot">5</div></td>
+            <td><div class="mode">平整<i>Flatification</i></div></td>
+            <td class="n r">800</td>
+            <td><span class="arrow">机器上方</span> → 空气<br><span class="arrow">机器下方</span> → 泥土</td>
+            <td>唯一看 Y 坐标，最贵</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">6</div></td>
+            <td><div class="mode">蘑菇<i>Mushroom</i></div></td>
+            <td class="n b">160</td>
+            <td><span class="arrow">#c:dirt</span> → 菌丝</td>
+            <td>—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="box">
+      <h2>末地彩蛋 · 「末地即天堂」成就 <em>这是 END_PARADISE_TICKS 的真正用途</em></h2>
+      <div class="body" style="padding-bottom:12px">
+        <div class="formula">
+          在末地运行 → <em>endWorkTicks++</em><br>
+          当 <b>≥ 1200</b> 且 <b>% 100 == 0</b> → 给周围玩家授予成就
+        </div>
+        <div class="kv" style="margin-top:6px"><span>进度名</span><b class="p">The End as Paradise · 末地即天堂</b></div>
+        <div class="kv"><span>等级</span><b class="p">challenge（挑战）</b></div>
+        <div class="kv"><span>条件</span><b>在末地连续运行 60 秒</b></div>
+        <div class="kv"><span>奖励</span><b class="g">100 点经验</b></div>
+        <div class="kv"><span>发放范围</span><b class="o">仅 256 格内的玩家</b></div>
+        <div class="kv"><span>父进度</span><b>Reshape the World（做出转换机）</b></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="notes">
+    <p><i>它只加不减。</i>六种模板都是单向转换，没有反向模板。沙化之后想恢复成草原，得用耕作或灌溉重新铺——而耕作需要 400 EU/t。</p>
+    <p><u>先小范围试。</u>地形变化是永久的。平整模板会削平机器上方所有方块，赌场里试一次可能就把建筑铲了。</p>
+    <p><s>末地成就的判定很宽：</s>不是「连续运行」，而是累计计数 <code>endWorkTicks</code>，且每满 100 tick 才检查一次。所以中途断电不会清零，攒够 1200 就行。</p>
+    <p><em>通电要足：</em>平整模板 800 EU/t 已经超过机器 100 EU/t 的基准开销。储能只有 100,000 EU，满载时约 <b>125 秒</b>耗尽，必须持续供 HV。</p>
+    <p><i>范围内要留人：</i>128 格内没玩家时机器直接停摆——挂机改造时人得站在附近。</p>
+  </div>
+
+</div>
+</body>
+</html>

@@ -18,6 +18,7 @@ import net.fodoth.skina.goldentweaks.content.multiblock.common.GTEnergyFormat;
 import net.fodoth.skina.goldentweaks.content.multiblock.common.GTReactionStack;
 import net.fodoth.skina.goldentweaks.content.multiblock.common.GTReactionStacks;
 import net.fodoth.skina.goldentweaks.util.GTDurationFormat;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -129,7 +130,24 @@ public class GTChemicalReactionJeiCategory implements IRecipeCategory<GTChemical
         }
     }
 
+    /**
+     * Notes an entry's chance on its slot, when it is not a certainty.
+     *
+     * <p>Left off for {@code 100%} entries so an ordinary recipe looks exactly as it always did.</p>
+     */
+    private static void decorateChance(IRecipeSlotBuilder slot, GTReactionStack stack) {
+        if (stack.chance() >= 1.0D) {
+            return;
+        }
+        slot.addRichTooltipCallback((view, tooltip) ->
+                tooltip.add(Component.translatable("gui.goldentweaks.reaction.chance",
+                        Math.round(stack.chance() * 100.0D)).withStyle(ChatFormatting.GRAY)));
+    }
+
     private static void addStack(IRecipeSlotBuilder slot, GTReactionStack stack) {
+        // A chance below certainty is stated on the slot itself: the amount alone cannot show that
+        // the entry is a gamble, and a player reading the page has no other way to find out.
+        decorateChance(slot, stack);
         // No per-slot frame: each grid is drawn as one large box, matching the EMI page. With an
         // arbitrary number of stacks, individual frames read as a wall of boxes.
         switch (stack.kind()) {

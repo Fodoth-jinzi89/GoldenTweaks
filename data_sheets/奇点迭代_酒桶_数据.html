@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>奇点迭代 · 酒桶</title>
+<style>
+  :root{
+    --panel:#2e2e2e; --panel-2:#272727; --line:#161616;
+    --bev-l:#5b5b5b; --bev-d:#0d0d0d;
+    --gold:#ffcf40; --red:#ff4d4d; --ink:#dcdcdc; --ok:#8dff6a; --blue:#8fc7ff; --amber:#ffbe5c;
+    --beer:#e8b84b; --rum:#c98a4b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    background-color:#101012;
+    background-image:
+      linear-gradient(45deg,#181819 25%,transparent 25%,transparent 75%,#181819 75%),
+      linear-gradient(45deg,#181819 25%,transparent 25%,transparent 75%,#181819 75%);
+    background-size:18px 18px; background-position:0 0,9px 9px;
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .window{
+    width:1200px; max-width:100%;
+    background:var(--panel); display:grid; grid-template-rows:auto 1fr auto;
+    border:3px solid; border-color:var(--bev-l) var(--bev-d) var(--bev-d) var(--bev-l);
+    box-shadow:0 0 0 4px #000, 0 18px 44px rgba(0,0,0,.75);
+    overflow:hidden; text-shadow:1px 1px 0 #000;
+  }
+  .title{
+    background:
+      repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px),
+      repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px),
+      linear-gradient(#3c3c3c,#242424);
+    border-bottom:3px solid #060606;
+    box-shadow:inset 0 -3px 0 #4a4a4a, inset 0 3px 0 rgba(255,255,255,.05);
+    padding:13px 22px 12px; color:#fff;
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+  }
+  .title h1{font-size:23px; font-weight:800; color:var(--gold); text-shadow:2px 2px 0 #000;}
+  .title h1 small{display:block; margin-top:3px; font-size:11px; font-weight:600; letter-spacing:.24em; color:#b9b9b9; text-shadow:1px 1px 0 #000;}
+  .stats{display:flex; gap:8px; flex:none;}
+  .stat{background:#1b1b1b; border:2px solid; border-color:#4a4a4a #050505 #050505 #4a4a4a; padding:5px 10px; text-align:center; min-width:104px; color:#e6e6e6; text-shadow:1px 1px 0 #000;}
+  .stat b{display:block; font-size:12.5px; font-weight:800; color:var(--ok);}
+  .stat span{font-size:10px; letter-spacing:.08em; color:#a6a6a6;}
+  .wrap{padding:11px 12px; min-height:0;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;}
+  .box{border:2px solid; border-color:var(--bev-d) var(--bev-l) var(--bev-l) var(--bev-d); background:var(--panel-2); margin-bottom:12px;}
+  .grid2 .box{margin-bottom:0;}
+  .box h2{
+    background:#3f3f3f; box-shadow:inset 0 2px 0 #5c5c5c, inset 0 -2px 0 #1a1a1a;
+    color:#ececec; font-size:11.5px; font-weight:800; letter-spacing:.05em;
+    padding:6px 10px; border-bottom:1px solid #111;
+  }
+  .box h2 em{float:right; font-style:normal; font-weight:600; font-size:10px; color:#9a9a9a;}
+  .box .body{padding:9px 12px 11px; font-size:12.5px; color:var(--ink); line-height:1.95;}
+  .kv{display:flex; justify-content:space-between; gap:14px; border-bottom:1px dashed #3a3a3a; padding:2px 0;}
+  .kv:last-child{border-bottom:0;}
+  .kv span{color:#a9a9a9;}
+  .kv b{color:#fff; font-weight:800; font-family:"Consolas",monospace;}
+  .kv b.g{color:var(--ok);} .kv b.o{color:var(--amber);} .kv b.b{color:var(--blue);} .kv b.r{color:var(--red);}
+  table{width:100%; border-collapse:collapse; table-layout:fixed;
+        border:2px solid; border-color:var(--bev-d) var(--bev-l) var(--bev-l) var(--bev-d);}
+  thead th{background:#3f3f3f; box-shadow:inset 0 2px 0 #5c5c5c, inset 0 -2px 0 #1a1a1a;
+           color:#ececec; text-shadow:1px 1px 0 #000; font-size:11.5px; font-weight:800;
+           letter-spacing:.03em; padding:6px 5px; border:1px solid #111;}
+  tbody td{padding:6px 8px; border:1px solid var(--line); font-size:12.5px; color:var(--ink);
+           text-shadow:1px 1px 0 #000; vertical-align:middle;}
+  tbody tr:nth-child(odd){background:var(--panel);}
+  tbody tr:nth-child(even){background:var(--panel-2);}
+  tbody tr.top{background:#3a3324;}
+  .c{text-align:center;} .l{text-align:left;}
+  .slot{width:26px; height:26px; margin:0 auto; line-height:26px; text-align:center; background:#1c1c1c;
+        box-shadow:inset 2px 2px 0 #080808, inset -2px -2px 0 #4a4a4a; color:var(--gold);
+        font-weight:800; font-size:12px; text-shadow:1px 1px 0 #000;}
+  .mode{font-weight:800; font-size:12.5px; color:#f2f2f2;}
+  .mode i{display:block; font-style:normal; font-size:9.5px; font-weight:600; color:#9a9a9a; margin-top:1px;}
+  td.n{text-align:center; font-weight:800; font-family:"Consolas",monospace; font-size:12.5px; color:#ededed;}
+  td.n b{color:#ffd27a;}
+  td.n.g{color:#8dff6a;}
+  td.n.r{color:#ff8a7a;}
+  .unit{font-size:9.5px; color:#8a8a8a; font-weight:600;}
+  .formula{
+    background:#161616; border:1px solid #333; padding:8px 11px; margin:4px 0 8px;
+    font-family:"Consolas",monospace; font-size:12px; color:#cfcfcf; line-height:1.85;
+  }
+  .formula em{color:var(--gold); font-style:normal; font-weight:700;}
+  .formula b{color:var(--ok);}
+  .notes{background:#1b1d21;
+         background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px);
+         border-top:3px solid #050505; box-shadow:inset 0 3px 0 rgba(255,255,255,.04);
+         padding:10px 20px 12px; color:#c6c6c6; font-size:11.5px; line-height:1.9; text-shadow:1px 1px 0 #000;}
+  .notes p{margin-bottom:3px;}
+  .notes i{color:var(--gold); font-style:normal; font-weight:700;}
+  .notes em{color:var(--ok); font-style:normal; font-weight:700;}
+  .notes u{color:var(--red); text-decoration:none; font-weight:700;}
+  .notes s{color:var(--blue); text-decoration:none; font-weight:700;}
+
+  /* 截图模式：地址带 ?shot 时启用，去掉页面背景与投影，只留下窗口本体。 */
+  .shot body{padding:0; background:none;}
+  .shot .window{box-shadow:none;}
+</style>
+<script>
+  if (location.search.includes('shot')) {
+    document.documentElement.classList.add('shot');
+  }
+</script>
+</head>
+<body>
+<div class="window">
+
+  <div class="title">
+    <h1>酒桶
+      <small>BARREL · BLOCK_BARREL · 不消耗 EU</small>
+    </h1>
+    <div class="stats">
+      <div class="stat"><b>3 槽</b><span>谷物 / 啤酒花 / 水桶</span></div>
+      <div class="stat"><b>1,000 桶</b><span>单桶容量</span></div>
+      <div class="stat"><b>6 档</b><span>啤酒成熟度</span></div>
+      <div class="stat"><b>0 EU</b><span>耗电</span></div>
+    </div>
+  </div>
+
+  <div class="wrap">
+
+    <div class="grid2">
+      <div class="box">
+        <h2>两种酒 · 原料与产出</h2>
+        <div class="body">
+          <div class="kv"><span>啤酒</span><b style="color:var(--beer)">小麦 + 啤酒花 + 水桶</b></div>
+          <div class="kv"><span>朗姆酒</span><b style="color:var(--rum)">甘蔗 + 水桶</b></div>
+          <div class="kv"><span>槽 0</span><b>谷物（小麦 / 甘蔗）</b></div>
+          <div class="kv"><span>槽 1</span><b>啤酒花（仅啤酒）</b></div>
+          <div class="kv"><span>槽 2</span><b>水桶（空桶会退回）</b></div>
+          <div class="kv"><span>产出</span><b class="o">1 桶水 = 1 桶酒</b></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>三个品质比例 · 分子分母写清楚了</h2>
+        <div class="body">
+          <div class="formula" style="margin-bottom:8px">
+            醇厚度 = ( <em>小麦数</em> + <em>啤酒花数</em> ) ÷ <em>桶数</em><br>
+            苦　度 = <em>啤酒花数</em> ÷ <em>小麦数</em><br>
+            成熟度 = 累计老化 tick（不是比例）
+          </div>
+          <div class="kv"><span>醇厚度单位</span><b>多少颗固体 / 每桶</b></div>
+          <div class="kv"><span>苦度单位</span><b class="b">颗啤酒花 / 每颗小麦</b></div>
+          <div class="kv"><span>与水有关吗</span><b class="g">醇厚度有关，苦度无关</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="box">
+        <h2>操作</h2>
+        <div class="body">
+          <div class="kv"><span>右键机器</span><b>打开界面，放原料</b></div>
+          <div class="kv"><span>潜行 + 右键</span><b class="b">查看酿造进度</b></div>
+          <div class="kv"><span>手持石杯右键</span><b class="g">取出酒（每次 1 桶）</b></div>
+          <div class="kv"><span>酿造中补啤酒花</span><b class="o">随时可加，逐颗消耗</b></div>
+          <div class="kv"><span>树液龙头侧面 ≥ 2</span><b class="r">停止老化</b></div>
+          <div class="kv"><span>工序推进</span><b>每 tick +100 老化</b></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>配比速查 · 1 桶水，按下表配就能直接算出档位</h2>
+        <div class="body">
+          <div class="kv"><span>1 小麦 + 0 啤酒花</span><b>醇厚 1.0 标准 · 苦度 0.00 稀汤</b></div>
+          <div class="kv"><span>1 小麦 + 1 啤酒花</span><b class="o">醇厚 2.0 醇厚 · 苦度 1.00 标准</b></div>
+          <div class="kv"><span>1 小麦 + 2 啤酒花</span><b>醇厚 3.0 浓稠 · 苦度 2.00 黑啤</b></div>
+          <div class="kv"><span>1 小麦 + 3 啤酒花</span><b>醇厚 4.0 浓稠 · 苦度 3.00 醇黑</b></div>
+          <div class="kv"><span>1 小麦 + 5 啤酒花</span><b class="r">醇厚 6.0 浓稠 · 苦度 5.00 漆黑</b></div>
+          <div class="kv"><span>1 桶水最多几颗</span><b>受槽位堆叠限制，见下方说明</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>想做出「Strong 浓烈」怎么办 <em>醇厚度必须落在 1.0 ~ 2.4 之间</em></h2>
+      <div class="body" style="padding-bottom:12px">
+        <div class="formula">
+          醇厚度 = ( 小麦 + 啤酒花 ) ÷ 桶数
+        </div>
+        <div class="kv" style="margin-top:6px"><span>1 桶水 + 1 颗固体</span><b>1.0 → Normal 标准</b></div>
+        <div class="kv"><span>1 桶水 + 2 颗固体</span><b>2.0 → Thick 醇厚（跳过 Strong）</b></div>
+        <div class="kv"><span>2 桶水 + 3 颗固体</span><b class="g">1.5 → Strong 浓烈 ✓</b></div>
+        <div class="kv"><span>3 桶水 + 5 颗固体</span><b class="g">1.67 → Strong 浓烈 ✓</b></div>
+        <div class="kv"><span>4 桶水 + 7 颗固体</span><b class="g">1.75 → Strong 浓烈 ✓</b></div>
+        <div class="kv"><span>关键</span><b class="r">桶数必须 ≥ 2，1 桶时整数除法跨不过这个区间</b></div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>三组品质档位 · 决定成品是哪种酒 <em>数值为代码中的实际阈值</em></h2>
+      <table>
+        <colgroup>
+          <col style="width:60px"><col style="width:150px"><col style="width:110px">
+          <col style="width:250px"><col style="width:1fr">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="c">档</th><th class="c">醇厚度</th><th class="c">索引</th>
+            <th class="c">触发条件 · 固体比</th><th class="l">啤酒花比</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c"><div class="slot">1</div></td>
+            <td class="c"><div class="mode">Watery<i>水味</i></div></td>
+            <td class="n">0</td><td class="n">≤ 0.4167</td>
+            <td class="l">—</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">2</div></td>
+            <td class="c"><div class="mode">Clear<i>清冽</i></div></td>
+            <td class="n">1</td><td class="n">≤ 0.5</td>
+            <td class="l">—</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">3</div></td>
+            <td class="c"><div class="mode">Lite<i>淡爽</i></div></td>
+            <td class="n">2</td><td class="n">&lt; 1.0</td>
+            <td class="l">—</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">4</div></td>
+            <td class="c"><div class="mode">Normal<i>标准</i></div></td>
+            <td class="n">3</td><td class="n">= 1.0</td>
+            <td class="l">—</td>
+          </tr>
+          <tr class="top">
+            <td class="c"><div class="slot">5</div></td>
+            <td class="c"><div class="mode">Strong<i>浓烈</i></div></td>
+            <td class="n g">4</td><td class="n">&lt; 2.0</td>
+            <td class="l">—</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">6</div></td>
+            <td class="c"><div class="mode">Thick<i>醇厚</i></div></td>
+            <td class="n">5</td><td class="n">&lt; 2.4</td>
+            <td class="l">—</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">7</div></td>
+            <td class="c"><div class="mode">Stodge<i>浓稠</i></div></td>
+            <td class="n">6</td><td class="n r">≥ 2.4</td>
+            <td class="l">此处按代码，≥ 4.0 也归入同一档</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="box">
+      <h2>啤酒花比 · 决定苦度与颜色 <em>hopsRatio = 啤酒花数 ÷ 小麦数</em></h2>
+      <table>
+        <colgroup>
+          <col style="width:60px"><col style="width:150px"><col style="width:110px">
+          <col style="width:250px"><col style="width:1fr">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="c">档</th><th class="c">苦度</th><th class="c">索引</th>
+            <th class="c">触发条件</th><th class="l">说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c"><div class="slot">1</div></td>
+            <td class="c"><div class="mode">Soup<i>稀汤</i></div></td>
+            <td class="n">0</td><td class="n">≤ 0.25</td>
+            <td>几乎不放啤酒花</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">2</div></td>
+            <td class="c"><div class="mode">Alcfree<i>无醇</i></div></td>
+            <td class="n">1</td><td class="n">≤ 0.333</td>
+            <td>苦度极低</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">3</div></td>
+            <td class="c"><div class="mode">White<i>白啤</i></div></td>
+            <td class="n">2</td><td class="n">≤ 0.5</td>
+            <td>小麦为主</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">4</div></td>
+            <td class="c"><div class="mode">Normal<i>标准</i></div></td>
+            <td class="n">3</td><td class="n">&lt; 2.0</td>
+            <td>平衡配比</td>
+          </tr>
+          <tr class="top">
+            <td class="c"><div class="slot">5</div></td>
+            <td class="c"><div class="mode">Dark<i>黑啤</i></div></td>
+            <td class="n">4</td><td class="n">&lt; 3.0</td>
+            <td>啤酒花偏多</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">6</div></td>
+            <td class="c"><div class="mode">Full<i>醇黑</i></div></td>
+            <td class="n">5</td><td class="n">&lt; 4.0</td>
+            <td>重苦</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">7</div></td>
+            <td class="c"><div class="mode">Black<i>漆黑</i></div></td>
+            <td class="n">6</td><td class="n r">≥ 4.0</td>
+            <td>啤酒花 ≥ 5 倍小麦</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="box">
+      <h2>成熟度 · 啤酒 <em>每档耗时 ×3，第 5 档按 6 倍算</em></h2>
+      <table>
+        <colgroup>
+          <col style="width:60px"><col style="width:150px"><col style="width:110px">
+          <col style="width:210px"><col style="width:1fr">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="c">档</th><th class="c">名称</th><th class="c">索引</th>
+            <th class="c">升到下一档需要</th><th class="l">累计（从原料投入起）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c"><div class="slot">1</div></td>
+            <td class="c"><div class="mode">Brew<i>酿造中</i></div></td>
+            <td class="n">0</td><td class="n">24,000 tick</td><td>1 天</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">2</div></td>
+            <td class="c"><div class="mode">Youngster<i>嫩啤</i></div></td>
+            <td class="n">1</td><td class="n">72,000 tick</td><td>4 天</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">3</div></td>
+            <td class="c"><div class="mode">Beer<i>啤酒</i></div></td>
+            <td class="n">2</td><td class="n">216,000 tick</td><td>13 天</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">4</div></td>
+            <td class="c"><div class="mode">Ale<i>麦芽酒</i></div></td>
+            <td class="n">3</td><td class="n">648,000 tick</td><td>40 天</td>
+          </tr>
+          <tr class="top">
+            <td class="c"><div class="slot">5</div></td>
+            <td class="c"><div class="mode">Dragonblood<i>龙血</i></div></td>
+            <td class="n g">4</td><td class="n">1,944,000 tick</td><td>121 天</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">6</div></td>
+            <td class="c"><div class="mode">Black Stuff<i>黑东西</i></div></td>
+            <td class="n">5</td><td class="n r">封顶</td><td>封顶，不再变化</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="box">
+      <h2>朗姆酒 · 只需甘蔗 + 水桶 <em>时间随桶数递增</em></h2>
+      <div class="body" style="padding-bottom:12px">
+        <div class="formula">
+          每桶耗时 = <em>1,200</em> × 桶数 × 0.95<sup>(桶数 − 1)</sup> tick
+        </div>
+        <div class="kv" style="margin-top:6px"><span>1 桶</span><b>1,200 tick（1 分钟）</b></div>
+        <div class="kv"><span>2 桶</span><b>2,280 tick（1.9 分钟）</b></div>
+        <div class="kv"><span>4 桶</span><b>4,122 tick（3.4 分钟）</b></div>
+        <div class="kv"><span>10 桶</span><b>7,578 tick（6.3 分钟）</b></div>
+        <div class="kv"><span>50 桶</span><b>约 5.2 万 tick（43 分钟）</b></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="notes">
+    <p><i>两种酒、三个维度，只有啤酒全用上。</i>啤酒看「醇厚度 + 苦度 + 成熟度」，朗姆只看成熟度百分比。成熟度<b>不是比例而是时间</b>——酿造越久档位越高，做龙血啤酒要真的等 121 天。</p>
+    <p><s>两个比例的分母完全不同：</s><b>醇厚度</b>的分母是<b>桶数</b>（水桶数量），<b>苦度</b>的分母是<b>小麦数</b>。所以加啤酒花会同时抬高两者，加水只降低醇厚度、对苦度毫无影响。</p>
+    <p><u>树液龙头会冻结老化：</u>贴在酒桶侧面，两侧都有（<code>treetapSide ≥ 2</code>）时机器<b>直接 return</b>，老化完全停止。这是「保存想喝档位」的唯一手段——想停在 Ale 就别让它继续变 Dragonblood。</p>
+    <p><s>啤酒花可以中途加：</s>酿造过程中往槽 1 放啤酒花，每 tick 消耗一颗并累加 <code>hopsCount</code>。可以边看进度边调苦度，不用一次配准。</p>
+    <p><u>时间档有随机漂移：</u><code>alterComposition</code> 里 —— 从 Youngster 出发时有 50% 概率直接重置回 Brew，从 Beer 出发时有 50% 机会跳到 Black Stuff。所以同样等 4 天，结果不保证一致。</p>
+    <p><i>1 桶水 = 1 桶酒，石杯每次取 1 桶。</i>机器本身不耗电——不需要接入 EU 网络，塞原料就自己干活。</p>
+  </div>
+
+</div>
+</body>
+</html>

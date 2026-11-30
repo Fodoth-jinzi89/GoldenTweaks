@@ -52,6 +52,16 @@ final class GTMioIcifBlueprints {
     private static final ResourceLocation STEAM_TUNNEL =
             ResourceLocation.fromNamespaceAndPath(NAMESPACE, "steam_tunnel");
 
+    /** The geomagnetic generator's controller; its shape is hand-checked, not a blueprint. */
+    private static final ResourceLocation GEOMAGNETIC_GENERATOR =
+            ResourceLocation.fromNamespaceAndPath(NAMESPACE, "generator/block_geomagnetic_generator");
+
+    private static final ResourceLocation GEOMAGNETIC_ANTENNA =
+            ResourceLocation.fromNamespaceAndPath(NAMESPACE, "generator/block_geomagnetic_antenna");
+
+    private static final ResourceLocation GEOMAGNETIC_PEDESTAL =
+            ResourceLocation.fromNamespaceAndPath(NAMESPACE, "generator/block_geomagnetic_pedestal");
+
     /** Resolved per controller block; blueprints never change once installed. */
     private static final Map<Block, Layout> CACHE = new HashMap<>();
 
@@ -87,6 +97,12 @@ final class GTMioIcifBlueprints {
 
     @Nullable
     private static Layout resolve(ResourceLocation blockId) {
+        if (GEOMAGNETIC_GENERATOR.equals(blockId)) {
+            // Hand-checked by its block entity rather than declared as a blueprint, so the registry
+            // below never knows about it.
+            return geomagnetic();
+        }
+
         List<StructureBlueprint> all = List.copyOf(StructureBlueprintRegistry.all());
         if (all.isEmpty()) {
             // Blueprints are installed during common setup; too early means "ask again later".
@@ -210,6 +226,33 @@ final class GTMioIcifBlueprints {
         return new Layout(Rotation.HORIZONTAL, east, byFacing);
     }
 
+    /**
+     * The geomagnetic generator, whose shape lives only in its block entity.
+     *
+     * <p>{@code mio_icif_geomagnetic_generator.checkStructureCompleted} compares a fixed set of
+     * offsets against the controller instead of reading a blueprint: two antennas straight up, and
+     * four pedestals one block below in a plus. It never looks at facing, so the offsets are fixed.</p>
+     */
+    @Nullable
+    private static Layout geomagnetic() {
+        Block antenna = BuiltInRegistries.BLOCK.get(GEOMAGNETIC_ANTENNA);
+        Block pedestal = BuiltInRegistries.BLOCK.get(GEOMAGNETIC_PEDESTAL);
+        if (antenna == null || pedestal == null) {
+            return null;
+        }
+
+        List<Cell> cells = new ArrayList<>();
+        cells.add(new Cell(0, 1, 0, antenna));
+        cells.add(new Cell(0, 2, 0, antenna));
+        cells.add(new Cell(1, -1, 0, pedestal));
+        cells.add(new Cell(-1, -1, 0, pedestal));
+        cells.add(new Cell(0, -1, 1, pedestal));
+        cells.add(new Cell(0, -1, -1, pedestal));
+
+        GoldenTweaks.LOGGER.info("[GT] SI projection geomagnetic_generator: {} cells", cells.size());
+        return new Layout(Rotation.NONE, cells, null);
+    }
+
     /** The shell block a shape uses, taken from a key that reads as casing. */
     @Nullable
     private static Block shellBlock(StructureBlueprint blueprint) {
@@ -276,6 +319,7 @@ final class GTMioIcifBlueprints {
 
     static List<ResourceLocation> controllerIds() {
         List<ResourceLocation> ids = new ArrayList<>();
+        ids.add(GEOMAGNETIC_GENERATOR);
         for (StructureBlueprint blueprint : StructureBlueprintRegistry.all()) {
             Key controller = blueprint.controller();
             if (controller == null) {

@@ -191,7 +191,9 @@ public class GTPortItem extends BlockItem {
                 Component.translatable("tooltip.goldentweaks.port.split.value",
                         this.tier.generalTotalCells(),
                         this.tier.generalCellsForKind(0),
-                        GTEnergyFormat.format(this.tier.generalCellBytes())).getString());
+                        // The unit travels with the figure so the prefix stays glued to it: "2.15 GB",
+                        // not "2.15 G B". Leaving "B" in the translation split the two apart.
+                        GTEnergyFormat.formatWithUnit(this.tier.generalCellBytes(), "B")).getString());
     }
 
     /** A white label and a yellow value. */

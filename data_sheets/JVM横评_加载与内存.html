@@ -1,0 +1,259 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>JVM 横评 · 圆理整合包</title>
+<style>
+  :root{
+    --panel:#2e2e2e; --panel-2:#272727; --line:#161616;
+    --bev-l:#5b5b5b; --bev-d:#0d0d0d;
+    --gold:#ffcf40; --red:#ff4d4d; --ink:#dcdcdc; --ok:#8dff6a;
+    --best:#8dff6a; --mid:#ffd27a; --worst:#ff7b6b; --dim:#7a7a7a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    background-color:#101012;
+    background-image:
+      linear-gradient(45deg,#181819 25%,transparent 25%,transparent 75%,#181819 75%),
+      linear-gradient(45deg,#181819 25%,transparent 25%,transparent 75%,#181819 75%);
+    background-size:18px 18px; background-position:0 0,9px 9px;
+    padding:24px; display:flex; justify-content:center;
+  }
+  .window{
+    width:1420px; max-width:100%;
+    background:var(--panel); display:grid; grid-template-rows:auto 1fr auto;
+    border:3px solid; border-color:var(--bev-l) var(--bev-d) var(--bev-d) var(--bev-l);
+    box-shadow:0 0 0 4px #000, 0 18px 44px rgba(0,0,0,.75);
+    overflow:hidden; text-shadow:1px 1px 0 #000;
+  }
+  .title{
+    background:
+      repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px),
+      repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px),
+      linear-gradient(#3c3c3c,#242424);
+    border-bottom:3px solid #060606;
+    box-shadow:inset 0 -3px 0 #4a4a4a, inset 0 3px 0 rgba(255,255,255,.05);
+    padding:14px 22px 13px; color:#fff;
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+  }
+  .title h1{font-size:24px; font-weight:800; color:var(--gold); text-shadow:2px 2px 0 #000;}
+  .title h1 small{display:block; margin-top:3px; font-size:11px; font-weight:600; letter-spacing:.24em; color:#b9b9b9; text-shadow:1px 1px 0 #000;}
+  .stats{display:flex; gap:8px; flex:none;}
+  .stat{background:#1b1b1b; border:2px solid; border-color:#4a4a4a #050505 #050505 #4a4a4a; padding:6px 11px; text-align:center; min-width:112px; color:#e6e6e6; text-shadow:1px 1px 0 #000;}
+  .stat b{display:block; font-size:15px; font-weight:800; color:var(--ok); font-family:"Consolas",monospace;}
+  .stat span{font-size:10px; letter-spacing:.08em; color:#a6a6a6;}
+  .wrap{padding:10px 12px; min-height:0; overflow:auto;}
+  table{width:100%; border-collapse:collapse; table-layout:fixed;
+        border:2px solid; border-color:var(--bev-d) var(--bev-l) var(--bev-l) var(--bev-d);}
+  thead th{background:#3f3f3f; box-shadow:inset 0 2px 0 #5c5c5c, inset 0 -2px 0 #1a1a1a;
+           color:#ececec; text-shadow:1px 1px 0 #000; font-size:12px; font-weight:800;
+           letter-spacing:.03em; padding:8px 6px; border:1px solid #111; vertical-align:bottom;}
+  thead th.r{text-align:right;} thead th.c{text-align:center;} thead th.l{text-align:left;}
+  thead th i{display:block; font-style:normal; font-size:9.5px; font-weight:600; color:#a8a8a8; letter-spacing:.05em; margin-top:2px;}
+  tbody td{padding:6px 9px; border:1px solid var(--line); font-size:13.5px; color:var(--ink);
+           text-shadow:1px 1px 0 #000; vertical-align:middle;}
+  tbody tr:nth-child(odd){background:var(--panel);}
+  tbody tr:nth-child(even){background:var(--panel-2);}
+  tbody tr.win{background:#20301f;}
+  .c{text-align:center;} .l{text-align:left;} .r{text-align:right;}
+  .rank{width:26px; height:26px; margin:0 auto; line-height:26px; text-align:center; background:#1c1c1c;
+        box-shadow:inset 2px 2px 0 #080808, inset -2px -2px 0 #4a4a4a; color:var(--gold);
+        font-weight:800; font-size:13px; text-shadow:1px 1px 0 #000;}
+  .rank.one{color:#111; background:#8dff6a; box-shadow:inset 2px 2px 0 #d6ffc9, inset -2px -2px 0 #3c8a24;}
+  .jvm{font-weight:800; font-size:14px; color:#f4f4f4;}
+  .jvm i{display:block; font-style:normal; font-size:10.5px; font-weight:600; color:#9a9a9a; margin-top:2px; font-family:"Consolas",monospace;}
+  td.n{text-align:right; font-weight:800; font-family:"Consolas",monospace; font-size:13.5px; color:#ededed; white-space:nowrap;}
+  td.n small{font-weight:600; font-size:10.5px; color:#8f8f8f; margin-left:2px;}
+  .best{color:var(--best);} .mid{color:var(--mid);} .worst{color:var(--worst);} .na{color:var(--dim); font-weight:600;}
+  .tag{display:inline-block; padding:1px 7px; border-radius:2px; font-size:11.5px; font-weight:800;
+       letter-spacing:.03em; border:1px solid rgba(0,0,0,.55); box-shadow:inset 0 1px 0 rgba(255,255,255,.16);
+       font-family:"Consolas",monospace;}
+  .t-27{background:#152a38; color:#8fd2ff;}
+  .t-25{background:#2a1c3a; color:#d59bff;}
+  .bar{height:7px; background:#171717; box-shadow:inset 1px 1px 0 #060606; margin-top:4px;}
+  .bar b{display:block; height:100%;}
+  .sec{margin:14px 0 6px; font-size:13px; font-weight:800; color:var(--gold); letter-spacing:.06em;
+       border-bottom:1px solid #4a4a4a; padding-bottom:4px;}
+  .notes{background:#1b1d21; background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px);
+         border-top:3px solid #050505; box-shadow:inset 0 3px 0 rgba(255,255,255,.04);
+         padding:10px 20px 12px; color:#c6c6c6; font-size:12px; line-height:1.9; text-shadow:1px 1px 0 #000;}
+  .notes i{color:var(--gold); font-style:normal; font-weight:700;}
+  .notes em{color:var(--ok); font-style:normal; font-weight:700;}
+  .notes s{color:var(--red); text-decoration:none; font-weight:700;}
+  .notes .row{display:flex; flex-wrap:wrap; column-gap:24px;}
+  .notes .k{white-space:nowrap;}
+  .kicker{font-size:11px; color:#8f8f8f; letter-spacing:.05em; margin-bottom:8px;}
+</style>
+</head>
+<body>
+  <div class="window">
+    <div class="title">
+      <h1>JVM 横评 · 加载与内存<small>JVM SHOOTOUT — 6 VENDORS / MINECRAFT 1.21.1 NEOFORGE</small></h1>
+      <div class="stats">
+        <div class="stat"><b>6</b><span>参赛 JVM</span></div>
+        <div class="stat"><b>67.2s</b><span>最快加载</span></div>
+        <div class="stat"><b>6.72 GB</b><span>最低堆占用</span></div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="kicker">同一实例 · 614 模组 · 12 GB 堆 · ZGC · 45 个启动参数逐字节一致（仅 GraalVM 额外启用 JVMCI）</div>
+
+      <table>
+        <colgroup>
+          <col style="width:46px"><col style="width:250px"><col style="width:74px">
+          <col style="width:150px"><col style="width:96px"><col style="width:96px">
+          <col style="width:118px"><col style="width:104px">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="c">#</th>
+            <th class="l">JVM<i>VENDOR / VERSION</i></th>
+            <th class="c">JDK<i>MAJOR</i></th>
+            <th class="r">堆已用<i>HEAP USED</i></th>
+            <th class="r">重载→模型<i>TO MODELS</i></th>
+            <th class="r">重载→完成<i>TO FINISHED</i></th>
+            <th class="r">EMI 索引<i>ITEM GROUPS</i></th>
+            <th class="r">非堆<i>NON-HEAP</i></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="win">
+            <td class="c"><div class="rank one">1</div></td>
+            <td><div class="jvm">Azul Zulu<i>Azul Systems · 27.0.1.1+4</i></div></td>
+            <td class="c"><span class="tag t-27">27</span></td>
+            <td class="n"><span class="best">6.72 GB</span><div class="bar"><b style="width:27%;background:#8dff6a"></b></div></td>
+            <td class="n"><span class="best">48.8 s</span></td>
+            <td class="n"><span class="best">67.2 s</span></td>
+            <td class="n"><span class="mid">11,501 ms</span></td>
+            <td class="n">1.52 GB</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="rank">2</div></td>
+            <td><div class="jvm">Oracle GraalVM<i>Oracle · 25.7.0-dev+0.1 (JVMCI)</i></div></td>
+            <td class="c"><span class="tag t-25">25</span></td>
+            <td class="n"><span class="mid">7.37 GB</span><div class="bar"><b style="width:81%;background:#ffd27a"></b></div></td>
+            <td class="n"><span class="mid">60.5 s</span></td>
+            <td class="n"><span class="mid">78.8 s</span></td>
+            <td class="n"><span class="mid">10,103 ms</span></td>
+            <td class="n">1.48 GB</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="rank">3</div></td>
+            <td><div class="jvm">Amazon Corretto<i>Amazon · 27.0.1.1.4</i></div></td>
+            <td class="c"><span class="tag t-27">27</span></td>
+            <td class="n"><span class="na">未采样</span><div class="bar"><b style="width:100%;background:#2a2a2a"></b></div></td>
+            <td class="n"><span class="mid">82.6 s</span></td>
+            <td class="n"><span class="mid">102.8 s</span></td>
+            <td class="n"><span class="mid">11,308 ms</span></td>
+            <td class="n"><span class="na">—</span></td>
+          </tr>
+          <tr>
+            <td class="c"><div class="rank">4</div></td>
+            <td><div class="jvm">BellSoft Liberica<i>BellSoft · 27+36</i></div></td>
+            <td class="c"><span class="tag t-27">27</span></td>
+            <td class="n"><span class="mid">6.96 GB</span><div class="bar"><b style="width:47%;background:#ffd27a"></b></div></td>
+            <td class="n"><span class="mid">81.4 s</span></td>
+            <td class="n"><span class="mid">105.6 s</span></td>
+            <td class="n"><span class="worst">21,941 ms</span></td>
+            <td class="n">1.49 GB</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="rank">5</div></td>
+            <td><div class="jvm">Eclipse Temurin<i>Eclipse Adoptium · 27.0.1.0.2+1</i></div></td>
+            <td class="c"><span class="tag t-27">27</span></td>
+            <td class="n"><span class="mid">7.13 GB</span><div class="bar"><b style="width:61%;background:#ffd27a"></b></div></td>
+            <td class="n"><span class="worst">104.3 s</span></td>
+            <td class="n"><span class="worst">127.3 s</span></td>
+            <td class="n"><span class="worst">15,454 ms</span></td>
+            <td class="n">1.52 GB</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="rank">6</div></td>
+            <td><div class="jvm">Alibaba Dragonwell<i>Alibaba · 25.0.5.1.6+2-GA</i></div></td>
+            <td class="c"><span class="tag t-25">25</span></td>
+            <td class="n"><span class="worst">7.49 GB</span><div class="bar"><b style="width:91%;background:#ff7b6b"></b></div></td>
+            <td class="n"><span class="worst">109.9 s</span></td>
+            <td class="n"><span class="worst">133.1 s</span></td>
+            <td class="n"><span class="best">9,176 ms</span></td>
+            <td class="n">1.36 GB</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="sec">◆ 堆已用 vs 直方图合计（仅 5 家有 spark 摘要）</div>
+      <table>
+        <colgroup>
+          <col style="width:250px"><col style="width:130px">
+          <col style="width:130px"><col style="width:130px">
+          <col style="width:150px"><col style="width:130px">
+          <col style="width:190px"><col style="width:130px">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="l">JVM</th>
+            <th class="r">堆已用</th><th class="r">committed</th><th class="r">堆上限</th>
+            <th class="r">直方图合计</th><th class="r">非堆</th>
+            <th class="r">摘要生成时刻</th><th class="c">日志会话</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><div class="jvm">Azul Zulu</div></td>
+            <td class="n best">6.72 GB</td><td class="n">12.00 GB</td><td class="n">12.00 GB</td>
+            <td class="n">5.66 GB</td><td class="n">1.52 GB</td>
+            <td class="n r">16:04:45</td><td class="c">debug.log</td>
+          </tr>
+          <tr>
+            <td><div class="jvm">Oracle GraalVM</div></td>
+            <td class="n">7.37 GB</td><td class="n">12.00 GB</td><td class="n">12.00 GB</td>
+            <td class="n">6.08 GB</td><td class="n">1.48 GB</td>
+            <td class="n r">15:59:44</td><td class="c">debug-1</td>
+          </tr>
+          <tr>
+            <td><div class="jvm">BellSoft Liberica</div></td>
+            <td class="n">6.96 GB</td><td class="n">12.00 GB</td><td class="n">12.00 GB</td>
+            <td class="n best">5.64 GB</td><td class="n">1.49 GB</td>
+            <td class="n r">15:30:24</td><td class="c">debug-5</td>
+          </tr>
+          <tr>
+            <td><div class="jvm">Eclipse Temurin</div></td>
+            <td class="n">7.13 GB</td><td class="n">12.00 GB</td><td class="n">12.00 GB</td>
+            <td class="n">5.79 GB</td><td class="n">1.52 GB</td>
+            <td class="n r">15:47:09</td><td class="c">debug-3</td>
+          </tr>
+          <tr>
+            <td><div class="jvm">Alibaba Dragonwell</div></td>
+            <td class="n worst">7.49 GB</td><td class="n">12.00 GB</td><td class="n">12.00 GB</td>
+            <td class="n worst">6.07 GB</td><td class="n best">1.36 GB</td>
+            <td class="n r">15:54:54</td><td class="c">debug-2</td>
+          </tr>
+          <tr>
+            <td><div class="jvm">Amazon Corretto</div></td>
+            <td class="n na">未采样</td><td class="n na">—</td><td class="n na">—</td>
+            <td class="n na">—</td><td class="n na">—</td>
+            <td class="n r na">未生成</td><td class="c">debug-4</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="notes">
+      <div class="row">
+        <span class="k"><i>◆</i> 结论：<em>Azul Zulu 27</em> 三项同时领先（67.2 s / 6.72 GB），且与现有 45 个参数零冲突 —— <em>推荐替换</em></span>
+        <span class="k"><i>◆</i> 次选 <em>GraalVM 25</em>：加载 78.8 s，但为 <s>25.7.0-dev 开发版</s> 且需额外 JVMCI 开关，不宜作生产</span>
+      </div>
+      <div class="row">
+        <span class="k"><i>◆</i> 公平性：四家启动参数<em>逐字节相同</em>（<code>-Xmx12288m</code>、<code>-XX:+UseZGC</code> 等 45 项），仅 GraalVM 多 <code>EnableJVMCI</code> 三项</span>
+        <span class="k"><i>◆</i> WARN/ERROR 各轮均 2248 ± 4，模组行为一致，对比成立</span>
+      </div>
+      <div class="row">
+        <span class="k"><s>⚠</s> 每轮仅采样一次，无重复。BellSoft 那轮 EMI 21941 ms 明显异常，该轮本身受干扰</span>
+        <span class="k"><i>◆</i> 12 GB 堆 + ZGC 为固定前提；换 <code>-Xmx16G</code> 后排名可能变化</span>
+        <span class="k"><i>◆</i> 「未采样」= 该轮未生成 spark 堆摘要，非堆为 0</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

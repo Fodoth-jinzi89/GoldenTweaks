@@ -4,6 +4,8 @@ import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.screen.RecipeScreen;
 import dev.emi.emi.screen.WidgetGroup;
 import net.fodoth.skina.goldentweaks.content.multiblock.recipe.client.GTChemicalReactionPagedGrid;
+import net.fodoth.skina.goldentweaks.content.multiblock.recipe.client.GTStructureCandidateColumn;
+import net.fodoth.skina.goldentweaks.content.multiblock.recipe.client.GTStructurePreview;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -35,6 +37,26 @@ public abstract class GTChemicalReactionScrollMixin {
     @Shadow
     private List<WidgetGroup> currentPage;
 
+    /**
+     * Converts the screen's mouse position into the widget's own coordinate space.
+     *
+     * <p>EMI renders a recipe group at whatever scale fits the panel, so a group's on-screen size
+     * need not equal the recipe's logical size. Dividing by that ratio is what makes a hit test
+     * against a widget's own {@code x}/{@code y} land where the player sees the widget.</p>
+     */
+    @Unique
+    private static double[] gt$toWidgetSpace(WidgetGroup group, double mouseX, double mouseY,
+                                             int logicalWidth, int logicalHeight) {
+        int onScreenWidth = group.getWidth();
+        int onScreenHeight = group.getHeight();
+        double scaleX = onScreenWidth > 0 ? onScreenWidth / (double) logicalWidth : 1.0;
+        double scaleY = onScreenHeight > 0 ? onScreenHeight / (double) logicalHeight : 1.0;
+        return new double[]{
+                (mouseX - group.x()) / scaleX,
+                (mouseY - group.y()) / scaleY
+        };
+    }
+
     @Unique
     private static GTChemicalReactionPagedGrid gt$gridAt(WidgetGroup group, double mouseX, double mouseY) {
         double localX = mouseX - group.x();
@@ -49,6 +71,23 @@ public abstract class GTChemicalReactionScrollMixin {
         return null;
     }
 
+    /** The structure page's candidate column under the pointer, if any. */
+    @Unique
+    private static GTStructureCandidateColumn gt$columnAt(WidgetGroup group, double mouseX, double mouseY) {
+        for (Widget widget : group.widgets) {
+            if (!(widget instanceof GTStructureCandidateColumn.Holder holder)) {
+                continue;
+            }
+            GTStructureCandidateColumn column = holder.column();
+            double[] local = gt$toWidgetSpace(group, mouseX, mouseY,
+                    GTStructurePreview.WIDTH, GTStructurePreview.HEIGHT);
+            if (column.getBounds().contains((int) local[0], (int) local[1])) {
+                return column;
+            }
+        }
+        return null;
+    }
+
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void gt$scrollReactionGrids(double mouseX, double mouseY, double horizontalAmount,
                                         double verticalAmount, CallbackInfoReturnable<Boolean> cir) {
@@ -57,6 +96,17 @@ public abstract class GTChemicalReactionScrollMixin {
         }
 
         for (WidgetGroup group : this.currentPage) {
+            // The candidate column scrolls its own list, one row per notch. Divided by the group's
+            // scale, because EMI renders a page at whatever size fits the panel.
+            GTStructureCandidateColumn column = gt$columnAt(group, mouseX, mouseY);
+            if (column != null) {
+                double[] local = gt$toWidgetSpace(group, mouseX, mouseY,
+                        GTStructurePreview.WIDTH, GTStructurePreview.HEIGHT);
+                column.mouseScrolled(local[0], local[1], verticalAmount);
+                cir.setReturnValue(true);
+                return;
+            }
+
             GTChemicalReactionPagedGrid grid = gt$gridAt(group, mouseX, mouseY);
             if (grid == null) {
                 continue;

@@ -73,10 +73,10 @@ public final class GTEnergyFormat {
     /**
      * Formats an amount and glues a unit on, with the separator the figure itself implies.
      *
-     * <p>A compact prefix already ends the number in a word — {@code 1.06 k} — so the unit follows
-     * it directly and the whole reads as one token, {@code 1.06 kFE/t}. A bare number has nothing
-     * to attach to, so it keeps a space: {@code 64 FE/t}. Doing it here rather than in the
-     * translations means every window spells it the same way.</p>
+     * <p>A compact figure already carries its prefix — {@code 1.06k} — so the unit follows it
+     * directly and the whole reads as one token, {@code 1.06kFE/t}. A bare number has nothing to
+     * attach to, so it keeps a space: {@code 64 FE/t}. Doing it here rather than in the translations
+     * means every window spells it the same way.</p>
      */
     public static String formatWithUnit(long amount, String unit) {
         return formatWithUnit(BigInteger.valueOf(amount), unit);
@@ -93,6 +93,8 @@ public final class GTEnergyFormat {
         if (unit.isEmpty()) {
             return figure;
         }
+        // The prefix is what distinguishes the two cases: a figure carrying one is a single token
+        // with the unit, a plain figure is a number followed by its unit.
         boolean compact = figure.length() > format(amount, false).length();
         return compact ? figure + unit : figure + " " + unit;
     }

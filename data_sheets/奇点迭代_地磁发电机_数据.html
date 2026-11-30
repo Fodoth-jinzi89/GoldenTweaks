@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>奇点迭代 · 地磁发电机</title>
+<style>
+  :root{
+    --panel:#2e2e2e; --panel-2:#272727; --line:#161616;
+    --bev-l:#5b5b5b; --bev-d:#0d0d0d;
+    --gold:#ffcf40; --red:#ff4d4d; --ink:#dcdcdc; --ok:#8dff6a; --blue:#8fc7ff; --amber:#ffbe5c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    background-color:#101012;
+    background-image:
+      linear-gradient(45deg,#181819 25%,transparent 25%,transparent 75%,#181819 75%),
+      linear-gradient(45deg,#181819 25%,transparent 25%,transparent 75%,#181819 75%);
+    background-size:18px 18px; background-position:0 0,9px 9px;
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .window{
+    width:1200px; max-width:100%;
+    background:var(--panel); display:grid; grid-template-rows:auto 1fr auto;
+    border:3px solid; border-color:var(--bev-l) var(--bev-d) var(--bev-d) var(--bev-l);
+    box-shadow:0 0 0 4px #000, 0 18px 44px rgba(0,0,0,.75);
+    overflow:hidden; text-shadow:1px 1px 0 #000;
+  }
+  .title{
+    background:
+      repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px),
+      repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px),
+      linear-gradient(#3c3c3c,#242424);
+    border-bottom:3px solid #060606;
+    box-shadow:inset 0 -3px 0 #4a4a4a, inset 0 3px 0 rgba(255,255,255,.05);
+    padding:13px 22px 12px; color:#fff;
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+  }
+  .title h1{font-size:23px; font-weight:800; color:var(--gold); text-shadow:2px 2px 0 #000;}
+  .title h1 small{display:block; margin-top:3px; font-size:11px; font-weight:600; letter-spacing:.24em; color:#b9b9b9; text-shadow:1px 1px 0 #000;}
+  .stats{display:flex; gap:8px; flex:none;}
+  .stat{background:#1b1b1b; border:2px solid; border-color:#4a4a4a #050505 #050505 #4a4a4a; padding:5px 10px; text-align:center; min-width:104px; color:#e6e6e6; text-shadow:1px 1px 0 #000;}
+  .stat b{display:block; font-size:12.5px; font-weight:800; color:var(--ok);}
+  .stat span{font-size:10px; letter-spacing:.08em; color:#a6a6a6;}
+  .wrap{padding:11px 12px; min-height:0;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;}
+  .box{border:2px solid; border-color:var(--bev-d) var(--bev-l) var(--bev-l) var(--bev-d); background:var(--panel-2); margin-bottom:12px;}
+  .grid2 .box{margin-bottom:0;}
+  .box h2{
+    background:#3f3f3f; box-shadow:inset 0 2px 0 #5c5c5c, inset 0 -2px 0 #1a1a1a;
+    color:#ececec; font-size:11.5px; font-weight:800; letter-spacing:.05em;
+    padding:6px 10px; border-bottom:1px solid #111;
+  }
+  .box .body{padding:9px 12px 11px; font-size:12.5px; color:var(--ink); line-height:1.95;}
+  .kv{display:flex; justify-content:space-between; gap:14px; border-bottom:1px dashed #3a3a3a; padding:2px 0;}
+  .kv:last-child{border-bottom:0;}
+  .kv span{color:#a9a9a9;}
+  .kv b{color:#fff; font-weight:800; font-family:"Consolas",monospace;}
+  .kv b.g{color:var(--ok);} .kv b.o{color:var(--amber);} .kv b.b{color:var(--blue);} .kv b.r{color:var(--red);}
+  table{width:100%; border-collapse:collapse; table-layout:fixed;
+        border:2px solid; border-color:var(--bev-d) var(--bev-l) var(--bev-l) var(--bev-d);}
+  thead th{background:#3f3f3f; box-shadow:inset 0 2px 0 #5c5c5c, inset 0 -2px 0 #1a1a1a;
+           color:#ececec; text-shadow:1px 1px 0 #000; font-size:11.5px; font-weight:800;
+           letter-spacing:.03em; padding:6px 5px; border:1px solid #111;}
+  tbody td{padding:6px 8px; border:1px solid var(--line); font-size:12.5px; color:var(--ink);
+           text-shadow:1px 1px 0 #000; vertical-align:middle;}
+  tbody tr:nth-child(odd){background:var(--panel);}
+  tbody tr:nth-child(even){background:var(--panel-2);}
+  .c{text-align:center;} .l{text-align:left;}
+  .slot{width:26px; height:26px; margin:0 auto; line-height:26px; text-align:center; background:#1c1c1c;
+        box-shadow:inset 2px 2px 0 #080808, inset -2px -2px 0 #4a4a4a; color:var(--gold);
+        font-weight:800; font-size:12px; text-shadow:1px 1px 0 #000;}
+  .mode{font-weight:800; font-size:12.5px; color:#f2f2f2;}
+  .mode i{display:block; font-style:normal; font-size:9.5px; font-weight:600; color:#9a9a9a; margin-top:1px;}
+  td.n{text-align:center; font-weight:800; font-family:"Consolas",monospace; font-size:12.5px; color:#ededed;}
+  td.n b{color:#ffd27a;}
+  td.n.g{color:#8dff6a;}
+  td.n.r{color:#ff8a7a;}
+  .unit{font-size:9.5px; color:#8a8a8a; font-weight:600;}
+  .formula{
+    background:#161616; border:1px solid #333; padding:8px 11px; margin:4px 0 8px;
+    font-family:"Consolas",monospace; font-size:12px; color:#cfcfcf; line-height:1.85;
+  }
+  .formula em{color:var(--gold); font-style:normal; font-weight:700;}
+  .formula b{color:var(--ok);}
+  .bar{height:9px; background:#161616; box-shadow:inset 2px 2px 0 #000; position:relative;}
+  .bar i{display:block; height:100%; background:linear-gradient(#a6f57a,#4fa832);}
+  .notes{background:#1b1d21;
+         background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px);
+         border-top:3px solid #050505; box-shadow:inset 0 3px 0 rgba(255,255,255,.04);
+         padding:10px 20px 12px; color:#c6c6c6; font-size:11.5px; line-height:1.9; text-shadow:1px 1px 0 #000;}
+  .notes p{margin-bottom:3px;}
+  .notes i{color:var(--gold); font-style:normal; font-weight:700;}
+  .notes em{color:var(--ok); font-style:normal; font-weight:700;}
+  .notes u{color:var(--red); text-decoration:none; font-weight:700;}
+  .notes s{color:var(--blue); text-decoration:none; font-weight:700;}
+
+  /* 截图模式：地址带 ?shot 时启用，去掉页面背景与投影，只留下窗口本体。 */
+  .shot body{padding:0; background:none;}
+  .shot .window{box-shadow:none;}
+</style>
+<script>
+  if (location.search.includes('shot')) {
+    document.documentElement.classList.add('shot');
+  }
+</script>
+</head>
+<body>
+<div class="window">
+
+  <div class="title">
+    <h1>地磁发电机
+      <small>GEOMAGNETIC GENERATOR · BLOCK_GEOMAGNETIC_GENERATOR</small>
+    </h1>
+    <div class="stats">
+      <div class="stat"><b>30,720 EU/t</b><span>扰动 1.0 时</span></div>
+      <div class="stat"><b>≈ 8,300 EU/t</b><span>长期平均</span></div>
+      <div class="stat"><b>400 M EU</b><span>储能</span></div>
+      <div class="stat"><b>ZPM</b><span>输出等级</span></div>
+    </div>
+  </div>
+
+  <div class="wrap">
+
+    <div class="grid2">
+      <div class="box">
+        <h2>结构与摆放</h2>
+        <div class="body">
+          <div class="kv"><span>正上方</span><b class="g">天线 × 2（竖直叠放）</b></div>
+          <div class="kv"><span>正下方方块的四侧</span><b class="g">基座 × 4</b></div>
+          <div class="kv"><span>结构自检间隔</span><b>40 tick</b></div>
+          <div class="kv"><span>基座/天线单独放置</span><b class="r">无功能</b></div>
+          <div class="kv"><span>电池槽</span><b class="b">1 格（仅充电用）</b></div>
+          <div class="kv"><span>外部输入</span><b class="r">不接受（MAX_RECEIVE = 0）</b></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>两个乘数</h2>
+        <div class="body">
+          <div class="kv"><span>场地系数 · 海平面以上</span><b class="g">1.0（满值）</b></div>
+          <div class="kv"><span>场地系数 · 越低越差</span><b class="o">(Y − 世界底) / (海平面 − 世界底)</b></div>
+          <div class="kv"><span>下方空隙惩罚</span><b class="o">20 格内每格空气/水都扣</b></div>
+          <div class="kv"><span>下界 / 地狱群系</span><b class="g">× 1.2</b></div>
+          <div class="kv"><span>山地 / 丘陵 / 山峰</span><b class="g">× 1.1</b></div>
+          <div class="kv"><span>其余群系</span><b>× 1.0</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>输出公式</h2>
+      <div class="body" style="padding-bottom:12px">
+        <div class="formula">
+          输出 = <em>30,720</em> × 场地系数 × 群系倍率 × <em>扰动</em><br>
+          扰动 = min( 1.5 , <em>日照因子</em> + 1.2 × <em>Kp</em> / 9 )<br>
+          日照因子 = 0.08 + 0.47 × max( 0 , cos( 2π × (t − 0.25) ) )
+        </div>
+        <div class="kv"><span>日照因子范围</span><b>0.08（夜）～ 0.55（正午）</b></div>
+        <div class="kv"><span>扰动上限</span><b class="r">1.5（磁暴时封顶）</b></div>
+        <div class="kv"><span>磁暴发生概率</span><b class="o">每天 12%</b></div>
+        <div class="kv"><span>磁暴持续</span><b>半天 ～ 一天半</b></div>
+        <div class="kv"><span>Kp 构成</span><b class="b">1 + 1.5 × 日照因子 + 磁暴 Kp</b></div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>一天之内的出力波动 · 场地系数 1.0、温带群系、无磁暴</h2>
+      <table>
+        <colgroup>
+          <col style="width:60px"><col style="width:210px"><col style="width:150px">
+          <col style="width:160px"><col style="width:1fr">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="c">#</th><th class="l">时段</th><th class="c">日照因子</th>
+            <th class="c">输出 EU/t</th><th class="l">相对满值</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c"><div class="slot">1</div></td>
+            <td><div class="mode">深夜 <i>00:00</i></div></td>
+            <td class="n">0.08</td><td class="n">约 2,458</td>
+            <td><div class="bar"><i style="width:8%"></i></div></td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">2</div></td>
+            <td><div class="mode">清晨 <i>06:00</i></div></td>
+            <td class="n">0.08</td><td class="n">约 2,458</td>
+            <td><div class="bar"><i style="width:8%"></i></div></td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">3</div></td>
+            <td><div class="mode">正午 <i>12:00</i></div></td>
+            <td class="n">0.55</td><td class="n g">约 16,896</td>
+            <td><div class="bar"><i style="width:55%"></i></div></td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">4</div></td>
+            <td><div class="mode">黄昏 <i>18:00</i></div></td>
+            <td class="n">0.08</td><td class="n">约 2,458</td>
+            <td><div class="bar"><i style="width:8%"></i></div></td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">5</div></td>
+            <td><div class="mode">磁暴峰值 <i>Kp 6~9</i></div></td>
+            <td class="n">—</td><td class="n r">最高 46,080</td>
+            <td><div class="bar"><i style="width:100%"></i></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="box">
+      <h2>场地系数 · 摆放高度的影响（世界底 = −64、海平面 = 63 时）</h2>
+      <table>
+        <colgroup>
+          <col style="width:60px"><col style="width:210px"><col style="width:150px">
+          <col style="width:190px"><col style="width:1fr">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="c">#</th><th class="l">放置高度 Y</th><th class="c">高度系数</th>
+            <th class="c">下方 20 格空隙惩罚</th><th class="l">备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c"><div class="slot">1</div></td>
+            <td><div class="mode">Y = 63 或更高</div></td>
+            <td class="n g">1.00</td><td class="n">按实际空隙扣</td>
+            <td>海平面以上不再加成，只看下方是否实心</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">2</div></td>
+            <td><div class="mode">Y = 0</div></td>
+            <td class="n">约 0.50</td><td class="n">按实际空隙扣</td>
+            <td>高度系数随 Y 线性下降</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">3</div></td>
+            <td><div class="mode">Y = −64（基岩层）</div></td>
+            <td class="n r">0.00</td><td class="n">—</td>
+            <td class="r">完全不出力</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">4</div></td>
+            <td><div class="mode">下方 20 格全实心</div></td>
+            <td class="n g">不扣</td><td class="n g">0</td>
+            <td>最佳表现</td>
+          </tr>
+          <tr>
+            <td class="c"><div class="slot">5</div></td>
+            <td><div class="mode">下方 20 格全空气/水</div></td>
+            <td class="n">不扣</td><td class="n r">系数 × 0</td>
+            <td class="r">整台机器不出力</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <div class="notes">
+    <p><i>它不是稳定的电源。</i>30,720 EU/t 只是「扰动 = 1.0」时的标称值，日夜波动极大（夜里约 2,500，正午约 16,900），平均下来只有约 <em>8,300 EU/t</em>，即标称的 27%。别按 30,720 规划电网。</p>
+    <p><u>磁暴是唯一的暴利窗口：</u>每天 12% 概率出现 Kp 6~9 的磁暴，持续半天到一天半，扰动可冲到 1.5 —— 也就是 <b>46,080 EU/t</b>，比正午还高近三倍。同一个世界里所有发电机看到的是<b>同一场</b>磁暴。</p>
+    <p><u>下方必须实心：</u>机器检查自身下方最多 20 格，<b>每一个空气或水方块都会扣分</b>。系数 = 高度系数 × (20 − 空隙数) / 20。所以别把它架在空中或水面上。</p>
+    <p><s>储能 400 M EU 非常关键：</s>白天攒、夜里放。容量大到能轻松撑过一整个夜晚，所以正确的用法是接储能缓冲，而不是指望它实时供电。</p>
+    <p><i>群系加成只看名字：</i>代码里是对群系 id 做字符串匹配 —— 含 <code>nether</code> 或 <code>hell</code> 给 ×1.2，含 <code>mountain</code> / <code>hill</code> / <code>peaks</code> 给 ×1.1。所以自定义群系只要 id 里带这些词也能吃到加成。</p>
+  </div>
+
+</div>
+</body>
+</html>

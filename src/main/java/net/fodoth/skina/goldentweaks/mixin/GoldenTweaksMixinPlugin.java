@@ -60,6 +60,11 @@ public class GoldenTweaksMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
 
+        // 扁平资源索引：目标是原版类，缺了不该发生，但按既有约定仍做一次存在性检查
+        if (mixinClassName.startsWith("net.fodoth.skina.goldentweaks.mixin.horizon.")) {
+            return checkIfPresent(targetClassName);
+        }
+
         if (mixinClassName.contains(".fix.yesstevemodel.")) {
             return FMLEnvironment.dist.isClient() && isModLoaded("yes_steve_model") && checkIfPresent(targetClassName);
         }
@@ -426,6 +431,12 @@ public class GoldenTweaksMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith("fix.ftbxmodcompat.FtbxQuestCategoryMixin")) {
             return isModLoaded("ftbxmodcompat")
                     && (isModLoaded("jei") || isModLoaded("toomanyrecipeviewers"));
+        }
+
+        // sepals 的按类型实体查询缓存只拿 AABB 当键，不同类型共用一个键会返回错误的实体列表，
+        // 调用方强转即 ClassCastException（FID 的产气效果遇到老鼠崩服）
+        if (mixinClassName.startsWith("net.fodoth.skina.goldentweaks.mixin.fix.sepals")) {
+            return isModLoaded("sepals");
         }
 
         if (mixinClassName.endsWith("fix.ftbquests.RewardTypesMixin")) {

@@ -16,6 +16,7 @@ import net.fodoth.skina.goldentweaks.content.multiblock.vacuum_cooler.GTVacuumCo
 import net.fodoth.skina.goldentweaks.content.multiblock.basic_chemical_plant.GTChemicalReactorMultiblock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
@@ -72,6 +73,17 @@ public final class GTChemicalReactionEmiPlugin implements EmiPlugin {
                 .forEach(holder -> registry.addRecipe(new GTChemicalReactionEmiRecipe(
                         holder.id(), holder.value(), registries,
                         GTChemicalReactionEmiRecipe.VACUUM_CATEGORY)));
+
+        // The structure page: one entry per machine, showing the shape a projector would build.
+        // Registered last so it sits below the recipe pages rather than above them. Skipped when
+        // LDLib2 is absent, since the page is built out of its scene element.
+        if (GTStructurePages.available()) {
+            registry.addCategory(GTStructureEmiRecipe.category());
+            registry.addWorkstation(GTStructureEmiRecipe.category(),
+                    EmiStack.of(GTStructureEmiRecipe.catalyst()));
+            registry.addRecipe(GTStructureEmiRecipe.of(
+                    ResourceLocation.fromNamespaceAndPath("goldentweaks", "structure/chemical_reactor")));
+        }
 
         // EMI places its own panels around whatever space a screen announces. The kettle draws a
         // side pane outside its main panel, so without this it lays the recipe list straight over
