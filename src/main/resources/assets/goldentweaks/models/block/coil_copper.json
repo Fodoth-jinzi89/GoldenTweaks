@@ -1,6 +1,6 @@
-﻿{
+{
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "goldentweaks:block/coil_copper"
+    "all": "goldentweaks:block/coil_copper_unlit"
   }
 }
