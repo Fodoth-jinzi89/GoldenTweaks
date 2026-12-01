@@ -23,4 +23,10 @@ public class GTAdvancedChemicalReactorItem extends GTMachineItem {
     protected String parallelCircuitKey() {
         return CIRCUIT_PARALLEL_4X;
     }
+
+    /** This kettle's shape has no coil, so the breakdown must not quote one. */
+    @Override
+    protected int coilCount() {
+        return 0;
+    }
 }

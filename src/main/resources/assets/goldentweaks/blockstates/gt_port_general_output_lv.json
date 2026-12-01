@@ -5,53 +5,64 @@
     },
     "casing=0,facing=east": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv",
-      "y": 90
+      "y": 90,
+      "uvlock": true
     },
     "casing=0,facing=south": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv",
-      "y": 180
+      "y": 180,
+      "uvlock": true
     },
     "casing=0,facing=west": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv",
-      "y": 270
+      "y": 270,
+      "uvlock": true
     },
     "casing=0,facing=up": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv",
-      "x": 270
+      "x": 270,
+      "uvlock": true
     },
     "casing=0,facing=down": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv",
-      "x": 90
+      "x": 90,
+      "uvlock": true
     },
     "casing=1,facing=north": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv"
     },
     "casing=1,facing=east": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv",
-      "y": 90
+      "y": 90,
+      "uvlock": true
     },
     "casing=1,facing=south": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv",
-      "y": 180
+      "y": 180,
+      "uvlock": true
     },
     "casing=1,facing=west": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv",
-      "y": 270
+      "y": 270,
+      "uvlock": true
     },
     "casing=2,facing=north": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv"
     },
     "casing=2,facing=east": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv",
-      "y": 90
+      "y": 90,
+      "uvlock": true
     },
     "casing=2,facing=south": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv",
-      "y": 180
+      "y": 180,
+      "uvlock": true
     },
     "casing=2,facing=west": {
       "model": "goldentweaks:block/multiblock/gt_port_general_output_lv",
-      "y": 270
+      "y": 270,
+      "uvlock": true
     }
   }
 }

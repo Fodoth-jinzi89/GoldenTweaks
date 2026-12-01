@@ -32,9 +32,9 @@
         "up": {
           "uv": [
             0,
+            0,
             16,
-            16,
-            0
+            16
           ],
           "texture": "#shell",
           "cullface": "up"

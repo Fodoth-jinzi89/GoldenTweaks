@@ -234,6 +234,16 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
     private int scanCountdown = 1;
 
     /**
+     * Whether the structure's coils are currently lit, or {@code null} before the first sync.
+     *
+     * <p>Cached so the structure can be walked only when the answer changes, and starting null
+     * forces one pass after a chunk reload, where the master's own block state is restored from
+     * disk and therefore looks unchanged.</p>
+     */
+    @Nullable
+    private Boolean coilLight;
+
+    /**
      * The machine's single inventory slot, shown as the controller slot.
      *
      * <p>It accepts any item and stacks up to 64 like an ordinary storage slot.</p>
@@ -4249,6 +4259,69 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
             // Flag 2 is a plain client sync: no neighbour updates, so this cannot re-enter the
             // structure scan while the machine is tearing its own shape down.
             this.level.setBlock(this.worldPosition, desired, 2);
+        }
+
+        // Driven by the craft state rather than the block-state change above: a reloaded chunk
+        // restores the master's state from disk, so the comparison can come back equal while the
+        // coils were never brought in line. `coilLight` starts null, which forces one pass.
+        boolean crafting = desired.getValue(GTMachineBlock.CRAFTING);
+        if (this.coilLight == null || this.coilLight != crafting) {
+            // Only on a real change: the scan walks every structure cell, and this method is
+            // called from a dozen places including the tick loop.
+            this.coilLight = crafting;
+            applyCoilLight(crafting);
+        }
+    }
+
+    /**
+     * Lights or dims every coil in the assembled structure.
+     *
+     * <p>The coils are ordinary structure fillers, so nothing tells them when the machine starts
+     * or stops; they would otherwise sit cold through every reaction. The master is the only block
+     * that knows the craft state, and it already recomputes that state for its own texture, so the
+     * two are driven from the same place and can never disagree.</p>
+     *
+     * <p>Coils outside the structure are untouched: only cells the pattern places a coil in are
+     * visited, which is also what keeps this from relighting a decorative coil nearby.</p>
+     */
+    private void applyCoilLight(boolean lit) {
+        GTMultiblockPattern layout = GTMultiblockStructures.layout(getPatternId());
+        if (this.level == null || layout == null) {
+            return;
+        }
+
+        BlockState state = getBlockState();
+        Direction forwards = GTChemicalReactorOrientation.patternForwards(
+                state.getValue(GTMachineBlock.FACING));
+        Direction up = GTChemicalReactorOrientation.up(
+                state.getValue(GTMachineBlock.FACING), state.getValue(GTMachineBlock.ROLL));
+        boolean mirrored = state.getValue(GTMachineBlock.MIRRORED);
+
+        // Same anchor and cell mapping the projector and the shape check use.
+        GTMultiblockPattern.Master master = layout.master();
+        BlockPos anchor = GTChemicalReactorOrientation.frontTopLeft(
+                this.worldPosition, forwards, up, mirrored,
+                master.column(),
+                layout.height() - 1 - master.layer(),
+                layout.depth() - 1 - master.row());
+
+        for (int layer = 0; layer < layout.height(); layer++) {
+            for (int row = 0; row < layout.depth(); row++) {
+                for (int column = 0; column < layout.width(); column++) {
+                    if (layout.isWildcard(layout.symbolAt(column, layer, row))) {
+                        continue;
+                    }
+                    BlockPos pos = GTChemicalReactorOrientation.cell(
+                            anchor, forwards, up, mirrored,
+                            layout.height(), layout.depth(), column, layer, row);
+                    BlockState here = this.level.getBlockState(pos);
+                    if (!(here.getBlock() instanceof GTCoilBlock)
+                            || here.getValue(GTCoilBlock.LIT) == lit) {
+                        continue;
+                    }
+                    this.level.setBlock(pos, here.setValue(GTCoilBlock.LIT, lit), 3);
+                }
+            }
         }
     }
 

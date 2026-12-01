@@ -12,18 +12,16 @@
     ],
     [
       "xxx",
-      "xxx",
+      "xbx",
       "xxx"
-    ],
-    [
-      "xxo",
-      "xxx",
-      "oxx"
     ]
   ],
   "keys": {
     "a": {
       "block": "goldentweaks:chemical_plant_controller"
+    },
+    "b": {
+      "block": "goldentweaks:coil_copper"
     },
     "x": "#goldentweaks:multiblock/casing"
   },

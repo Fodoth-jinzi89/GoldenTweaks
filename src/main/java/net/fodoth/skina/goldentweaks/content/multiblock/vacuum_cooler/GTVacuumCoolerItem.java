@@ -80,4 +80,10 @@ public class GTVacuumCoolerItem extends GTMachineItem {
                 new Part(0, PART_GENERAL_OUTPUT),
                 new Part(0, PART_ENERGY_INPUT));
     }
+
+    /** This machine's shape has no coil, so the breakdown must not quote one. */
+    @Override
+    protected int coilCount() {
+        return 0;
+    }
 }

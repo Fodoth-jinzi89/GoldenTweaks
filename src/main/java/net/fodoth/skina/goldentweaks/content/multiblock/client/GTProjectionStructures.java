@@ -39,7 +39,12 @@ public final class GTProjectionStructures extends SimpleJsonResourceReloadListen
         this.layouts.clear();
         for (Map.Entry<ResourceLocation, JsonElement> entry : objects.entrySet()) {
             try {
-                this.layouts.put(entry.getKey(), GTMultiblockPattern.parse(entry.getValue()));
+                GTMultiblockPattern pattern = GTMultiblockPattern.parse(entry.getValue());
+                this.layouts.put(entry.getKey(), pattern);
+                // Reported because this copy is otherwise silent: a projection that draws the wrong
+                // shape is impossible to attribute without knowing what the client actually read.
+                GoldenTweaks.LOGGER.info("[GT] client projection structure {}: {}",
+                        entry.getKey(), pattern.describe());
             } catch (RuntimeException error) {
                 GoldenTweaks.LOGGER.error(
                         "[GT] Failed to load client multiblock structure {}", entry.getKey(), error);

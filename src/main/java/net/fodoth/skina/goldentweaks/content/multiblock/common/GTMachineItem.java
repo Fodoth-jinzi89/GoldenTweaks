@@ -42,8 +42,12 @@ public class GTMachineItem extends BlockItem {
     private static final String SIZE_LABEL = "tooltip.goldentweaks.chemical_reactor.size.label";
     private static final String SIZE_AXIS = "tooltip.goldentweaks.chemical_reactor.size.axis";
     private static final String STRUCT_HEADER = "tooltip.goldentweaks.chemical_reactor.structure";
+    private static final String TIER_LABEL = "tooltip.goldentweaks.chemical_reactor.tier.label";
+    private static final String TIER_VALUE = "tooltip.goldentweaks.chemical_reactor.tier.value";
     private static final String CONTROLLER_LABEL = "tooltip.goldentweaks.chemical_reactor.controller.label";
     private static final String CONTROLLER_VALUE = "tooltip.goldentweaks.chemical_reactor.controller.value";
+    private static final String COIL_NAME = "block.goldentweaks.coil_copper";
+    private static final String COIL_VALUE = "tooltip.goldentweaks.chemical_reactor.coil.value";
     /** {@code ：任意%s} — the casing the machine is built from fills the blank. */
     private static final String FREE_NOTE = "tooltip.goldentweaks.chemical_reactor.structure.any";
 
@@ -108,19 +112,10 @@ public class GTMachineItem extends BlockItem {
             // The block's own name: it says exactly what the structure line needs, so there is no
             // second spelling of "PE casing" to keep in step.
             new Part(MIN_SHELLS, casingKey),
-            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.input_bus"),
-            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.fluid_input"),
-            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.chemical_input"),
-            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.essentia_input"),
-            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.output_bus"),
-            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.fluid_output"),
-            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.chemical_output"),
-            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.essentia_output"),
-            // The assemblies sit above the energy hatch, and an assembly already carries the item,
-            // fluid and energy shares a machine needs, so they are alternatives to that hatch
-            // rather than an addition to it.
-            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.general_input"),
-            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.general_output"),
+            // One line per role rather than per block type: a wall cell accepts any port of the
+            // matching direction, and spelling out every hatch and tank would bury that.
+            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.input_any"),
+            new Part(0, "tooltip.goldentweaks.chemical_reactor.part.output_any"),
             new Part(0, "tooltip.goldentweaks.chemical_reactor.part.energy_input"));
     }
 
@@ -188,13 +183,61 @@ public class GTMachineItem extends BlockItem {
     private void addStructure(List<Component> tooltip) {
         tooltip.add(sizeLine());
         tooltip.add(Component.translatable(STRUCT_HEADER).withStyle(ChatFormatting.WHITE));
+        // The tier sits directly above the controller, so the two lines read as one block: this is
+        // what the machine is, that is where it goes.
+        tooltip.add(tierLine());
         tooltip.add(controllerLine());
+        // The coil is part of the shape, not a port, so it is named before the optional list. A
+        // machine whose shape has none says nothing rather than quoting a zero.
+        if (coilCount() > 0) {
+            tooltip.add(coilLine());
+        }
 
         for (Part part : parts()) {
             tooltip.add(partLine(part, this.casingKey));
         }
         tooltip.add(Component.translatable(BOOST).withStyle(ChatFormatting.BLUE));
         tooltip.add(Component.translatable(HINT).withStyle(ChatFormatting.GREEN));
+    }
+
+    /**
+     * {@code 等级 1}, in light blue.
+     *
+     * <p>No colon: the value is short enough that a separator only adds noise, and the light blue
+     * reads as a heading for the controller line right below it.</p>
+     */
+    private Component tierLine() {
+        return Component.literal(INDENT)
+                .append(Component.translatable(TIER_LABEL).withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(" "))
+                .append(Component.translatable(TIER_VALUE, String.valueOf(tier()))
+                        .withStyle(ChatFormatting.AQUA));
+    }
+
+    /**
+     * {@code 1 铜线圈：顶层中央}.
+     *
+     * <p>The count is the number of coil blocks the shape requires, and the position names where
+     * they sit in the structure file. Written out rather than read from the pattern for the same
+     * reason the rest of the breakdown is fixed: the tooltip describes the authored shape.</p>
+     */
+    private Component coilLine() {
+        // No "+" here: the coil count is exact, unlike the ports below which are "zero or more".
+        // Same colours as the part lines, so the list reads as one block.
+        return Component.literal(INDENT + coilCount()).withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(" "))
+                .append(Component.translatable(COIL_NAME).withStyle(ChatFormatting.WHITE))
+                .append(Component.translatable(COIL_VALUE).withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /** The machine's tier, shown above the controller. */
+    protected int tier() {
+        return 1;
+    }
+
+    /** How many coil blocks the authored shape requires. */
+    protected int coilCount() {
+        return 1;
     }
 
     /**
