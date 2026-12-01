@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "goldentweaks:block/coil_copper"
+    },
+    "lit=true": {
+      "model": "goldentweaks:block/coil_copper_lit"
+    }
+  }
+}

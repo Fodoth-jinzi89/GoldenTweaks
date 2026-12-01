@@ -67,6 +67,33 @@ public final class GTMultiblockBlocks {
     public static final DeferredBlock<GTShellBlock> SHELL_ALUMINUM =
             BLOCKS.register("shell_aluminum", () -> new GTShellBlock(properties(), "OMNIDIRECTIONAL"));
 
+    /**
+     * The two faces of the copper coil.
+     *
+     * <p>Registered as blocks in their own right because connected textures are resolved per block
+     * id: the cold art and the lit art are different sheets, and one block can only name one
+     * {@code _ctm}. {@link #COIL_COPPER} hands back whichever of these its {@code lit} state selects,
+     * so a player only ever places and sees the one coil.</p>
+     *
+     * <p>Neither is in the creative tab or given an item; they exist to be named by the connected
+     * texture lookup.</p>
+     */
+    public static final DeferredBlock<GTShellBlock> COIL_COPPER_UNLIT =
+            BLOCKS.register("coil_copper_unlit",
+                    () -> new GTShellBlock(properties(), "OMNIDIRECTIONAL"));
+
+    public static final DeferredBlock<GTShellBlock> COIL_COPPER_LIT =
+            BLOCKS.register("coil_copper_lit",
+                    () -> new GTShellBlock(properties(), "OMNIDIRECTIONAL"));
+
+    /** The coil a player places: one block, two looks. */
+    public static final DeferredBlock<GTCoilBlock> COIL_COPPER =
+            BLOCKS.register("coil_copper", () -> new GTCoilBlock(
+                    properties().lightLevel(state -> state.getValue(GTCoilBlock.LIT)
+                            ? GTCoilBlock.LIT_LIGHT : 0),
+                    "OMNIDIRECTIONAL",
+                    COIL_COPPER_UNLIT.get(), COIL_COPPER_LIT.get()));
+
 
     /**
      * Every casing a port can show, in the order the block state's {@code casing} index refers to.
@@ -104,6 +131,10 @@ public final class GTMultiblockBlocks {
 
     public static final DeferredItem<BlockItem> SHELL_ALUMINUM_ITEM =
             ITEMS.register("shell_aluminum", () -> new BlockItem(SHELL_ALUMINUM.get(), new Item.Properties()));
+
+    /** The coil's item. The two casing blocks behind it get none; they are not placeable parts. */
+    public static final DeferredItem<BlockItem> COIL_COPPER_ITEM =
+            ITEMS.register("coil_copper", () -> new BlockItem(COIL_COPPER.get(), new Item.Properties()));
 
     // =========================
     // 自有端口（取代 AMI 端口）

@@ -31,6 +31,7 @@ public final class GTMultiblockCreativeTabs {
                         output.accept(GTMultiblockBlocks.SHELL_PE_ITEM.get());
                         output.accept(GTMultiblockBlocks.SHELL_PP_ITEM.get());
                         output.accept(GTMultiblockBlocks.SHELL_ALUMINUM_ITEM.get());
+                        output.accept(GTMultiblockBlocks.COIL_COPPER_ITEM.get());
                         // The host is registered by whichever path is active, so it is resolved by
                         // name instead of through a field that only one of the two paths holds.
                         acceptExternal(output, "goldentweaks:chemical_plant_controller");
