@@ -18,19 +18,22 @@ import org.jetbrains.annotations.NotNull;
  * up for a shape that is already done.</p>
  *
  * <p>The payload carries the host position so the client can show the projection for that specific
- * machine rather than whichever one it last looked at.</p>
+ * machine rather than whichever one it last looked at, and the tier so the outline it draws is the
+ * shape the server actually tried to build.</p>
  */
-public record S2CShowMultiblockProjectionPacket(BlockPos hostPos) implements CustomPacketPayload {
+public record S2CShowMultiblockProjectionPacket(BlockPos hostPos, int tier) implements CustomPacketPayload {
 
     public static final Type<S2CShowMultiblockProjectionPacket> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(
                     GoldenTweaks.MODID, "show_multiblock_projection"));
 
     public static final StreamCodec<FriendlyByteBuf, S2CShowMultiblockProjectionPacket> STREAM_CODEC =
-            StreamCodec.composite(
-                    BlockPos.STREAM_CODEC,
-                    S2CShowMultiblockProjectionPacket::hostPos,
-                    S2CShowMultiblockProjectionPacket::new);
+            StreamCodec.of(
+                    (buffer, packet) -> {
+                        buffer.writeBlockPos(packet.hostPos());
+                        buffer.writeVarInt(packet.tier());
+                    },
+                    buffer -> new S2CShowMultiblockProjectionPacket(buffer.readBlockPos(), buffer.readVarInt()));
 
     @Override
     public @NotNull Type<? extends CustomPacketPayload> type() {
@@ -40,6 +43,6 @@ public record S2CShowMultiblockProjectionPacket(BlockPos hostPos) implements Cus
     public static void handle(S2CShowMultiblockProjectionPacket packet, IPayloadContext context) {
         // The receiving side resolves the client-only handler lazily, so this class itself never
         // references a client type: loading it on a dedicated server is safe.
-        context.enqueueWork(() -> GTMultiblockProjectionHandler.show(packet.hostPos()));
+        context.enqueueWork(() -> GTMultiblockProjectionHandler.show(packet.hostPos(), packet.tier()));
     }
 }

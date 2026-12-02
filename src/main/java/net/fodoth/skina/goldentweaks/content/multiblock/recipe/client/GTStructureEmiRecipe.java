@@ -78,6 +78,13 @@ public final class GTStructureEmiRecipe extends ModularUIEMIRecipe {
     @Nullable
     private GTChemicalReactionPagedGrid materialGrid;
 
+    /** The tier picker, present only for a machine with more than one shape. */
+    @Nullable
+    private GTStructureTierSlider tierSlider;
+
+    /** Breathing room either side of the slider, and between it and the grid's scrollbar. */
+    private static final int GAP_AFTER_GRID = 4;
+
     public GTStructureEmiRecipe(GTStructurePreview page, ResourceLocation id) {
         // The provider receives the recipe being built; the page is captured instead, because one
         // preview owns one camera and this recipe is that page's only entry.
@@ -94,9 +101,11 @@ public final class GTStructureEmiRecipe extends ModularUIEMIRecipe {
      * UI's own slots straight into EMI's widget list and the two grids land on top of each other.</p>
      */
     public static GTStructureEmiRecipe of(ResourceLocation id) {
+        // Two tiers: holding one projector builds the base shape, holding more builds the larger
+        // one, so the page offers both and the slider picks between them.
         GTStructurePreview page = new GTStructurePreview(
                 ResourceLocation.fromNamespaceAndPath("goldentweaks", "chemical_reactor"),
-                "gui.goldentweaks.structure.chemical_reactor", false);
+                "gui.goldentweaks.structure.chemical_reactor", false, 2);
         return new GTStructureEmiRecipe(page, id);
     }
 
@@ -176,6 +185,12 @@ public final class GTStructureEmiRecipe extends ModularUIEMIRecipe {
                 GTStructurePreview.SCENE_HEIGHT,
                 widgets);
 
+        // The scene's own frame, drawn in the same two-tone the candidate column and the material
+        // grid use. Registered before the UI widget so it paints underneath the model. It spans the
+        // full pane height, which is what the column beside it occupies once its own frame is added.
+        GTStructurePaneFrame.add(0, GTStructurePreview.TITLE_HEIGHT,
+                GTStructurePreview.SCENE_WIDTH, GTStructurePreview.FRAME_HEIGHT, widgets);
+
         // Clicking a cell fills the candidate column with everything that position accepts.
         this.page.onSelected((pos, face) -> {
             this.selectedPos = pos;
@@ -206,6 +221,23 @@ public final class GTStructureEmiRecipe extends ModularUIEMIRecipe {
                 ingredients(), entries(),
                 0, GTStructurePreview.GRID_Y, widgets);
         widgets.add(this.materialGrid);
+
+        // The tier slider, filling the strip to the right of the grid. The grid uses its three
+        // slots plus the scrollbar beside them; everything from there to the page's edge is the
+        // slider's, so the row of controls spans the full width.
+        if (this.page.tierCount() > 1) {
+            int sliderX = GTChemicalReactionLayout.GRID_WIDTH + 2
+                    + GTChemicalReactionLayout.SCROLLBAR_WIDTH + GAP_AFTER_GRID;
+            this.tierSlider = GTStructureTierSlider.add(this.page,
+                    sliderX, GTStructurePreview.GRID_Y,
+                    GTStructurePreview.WIDTH - sliderX - GAP_AFTER_GRID, widgets);
+            // Switching tiers replaces the shape, so the material tally has to follow it.
+            this.page.onTierChanged(tier -> {
+                if (this.materialGrid != null) {
+                    this.materialGrid.setContents(ingredients(), entries());
+                }
+            });
+        }
 
         // Last, so it paints under the grid and the column's slots.
         widgets.add(uiWidget);

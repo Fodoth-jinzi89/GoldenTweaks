@@ -39,6 +39,8 @@ public final class GTReactorJadeProvider implements IServerDataProvider<BlockAcc
     static final String RATE = "Rate";
     /** Highest energy hatch tier in use, as its one-based level; zero when there is none. */
     static final String ENERGY_TIER = "EnergyTier";
+    /** Which tier shape this host builds; one-based, and always present. */
+    static final String STRUCTURE_TIER = "StructureTier";
     /** The window's state bit set: lock, void, batch, isolation. */
     static final String FLAGS = "Flags";
     /** What the running craft draws each tick after its overclock, in FE per tick. */
@@ -90,6 +92,7 @@ public final class GTReactorJadeProvider implements IServerDataProvider<BlockAcc
         // The effective tier, not the raw one: a dual-hatch pair supplies a tier's worth more, and
         // the line sits directly above the power figure it has to agree with.
         root.putInt(ENERGY_TIER, machine.effectiveEnergyTier());
+        root.putInt(STRUCTURE_TIER, machine.structureTier());
         // Sent as the same bit set the window reads, so the two panels can never disagree about
         // which switches are on.
         root.putInt(FLAGS, machine.getStateFlags());

@@ -41,8 +41,8 @@ public class GTStructureCandidateColumn {
     /** Minimum thumb height, so a long list still shows something grabbable. */
     private static final int BAR_MIN_THUMB = 6;
 
-    /** How far the frame extends past the rows it holds. */
-    private static final int BOTTOM_EXTRA = 2;
+    /** How far the frame extends past the rows it holds; shared with the scene's own frame. */
+    private static final int BOTTOM_EXTRA = GTStructurePreview.FRAME_EXTRA;
 
     /** One row of the list; also the pinned row at index 0. */
     private final List<PinnedSlot> slots = new ArrayList<>();

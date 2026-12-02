@@ -41,7 +41,8 @@ public class GTChemicalReactionPagedGrid extends Widget {
     /** Scrollbar colours, shared with other pages that grow a bar of their own. */
     public static final int TRACK_COLOUR = 0xFF373737;
 
-    private static final int TRACK_BORDER_COLOUR = 0xFF8B8B8B;
+    /** Public so the structure page's tier slider frames itself the same way. */
+    public static final int TRACK_BORDER_COLOUR = 0xFF8B8B8B;
 
     public static final int MARKER_COLOUR = 0xFFC6C6C6;
     private static final int MARKER_MIN_HEIGHT = 14;

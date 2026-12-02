@@ -5,6 +5,7 @@ import dev.emi.emi.screen.RecipeScreen;
 import dev.emi.emi.screen.WidgetGroup;
 import net.fodoth.skina.goldentweaks.content.multiblock.recipe.client.GTChemicalReactionPagedGrid;
 import net.fodoth.skina.goldentweaks.content.multiblock.recipe.client.GTStructureCandidateColumn;
+import net.fodoth.skina.goldentweaks.content.multiblock.recipe.client.GTStructureTierSlider;
 import net.fodoth.skina.goldentweaks.content.multiblock.recipe.client.GTStructurePreview;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -134,6 +135,16 @@ public abstract class GTChemicalReactionScrollMixin {
         }
 
         for (WidgetGroup group : this.currentPage) {
+            // The structure page's tier slider: dragging it picks a tier, the same as clicking.
+            GTStructureTierSlider slider = gt$sliderAt(group, mouseX, mouseY);
+            if (slider != null) {
+                double[] local = gt$toWidgetSpace(group, mouseX, mouseY,
+                        GTStructurePreview.WIDTH, GTStructurePreview.HEIGHT);
+                slider.pickAt((int) local[0]);
+                cir.setReturnValue(true);
+                return;
+            }
+
             GTChemicalReactionPagedGrid grid = gt$gridAt(group, mouseX, mouseY);
             if (grid == null) {
                 continue;
@@ -143,5 +154,23 @@ public abstract class GTChemicalReactionScrollMixin {
                 return;
             }
         }
+    }
+
+    /** The tier slider under the pointer, if the pointer is on the structure page's control. */
+    @Unique
+    private static GTStructureTierSlider gt$sliderAt(WidgetGroup group, double mouseX, double mouseY) {
+        GTStructureTierSlider found = null;
+        for (Widget widget : group.widgets) {
+            if (widget instanceof GTStructureTierSlider slider) {
+                found = slider;
+                break;
+            }
+        }
+        if (found == null) {
+            return null;
+        }
+        double[] local = gt$toWidgetSpace(group, mouseX, mouseY,
+                GTStructurePreview.WIDTH, GTStructurePreview.HEIGHT);
+        return found.getBounds().contains((int) local[0], (int) local[1]) ? found : null;
     }
 }

@@ -58,15 +58,25 @@ public final class GTMultiblockPattern {
 
     private final List<List<String>> layers;
     private final Map<Character, String> keys;
+    /**
+     * Per-symbol blockstate text, for symbols that name one.
+     *
+     * <p>Kept apart from {@link #keys} because AMI only understands block ids and tags: the state is
+     * ours to apply when building, and passing it along would have made the pattern unparseable on
+     * its side.</p>
+     */
+    private final Map<Character, String> states;
     private final char wildcard;
     private final Master master;
 
     private GTMultiblockPattern(List<List<String>> layers,
                                 Map<Character, String> keys,
+                                Map<Character, String> states,
                                 char wildcard,
                                 Master master) {
         this.layers = layers;
         this.keys = keys;
+        this.states = states;
         this.wildcard = wildcard;
         this.master = master;
     }
@@ -113,6 +123,19 @@ public final class GTMultiblockPattern {
         return keys.keySet();
     }
 
+    /**
+     * The blockstate text declared for a symbol, or {@code null} when it names none.
+     *
+     * <p>Written in vanilla's {@code minecraft:block[prop=value,...]} form, so the builder can hand
+     * it straight to the state parser. Only the model's own {@code facing}, {@code half} and
+     * connection properties are ever put here; anything the structure does not pin down keeps the
+     * block's default.</p>
+     */
+    @Nullable
+    public String stateAt(char symbol) {
+        return states.get(symbol);
+    }
+
     public static GTMultiblockPattern parse(JsonElement root) {
         if (root == null || !root.isJsonObject()) {
             throw new JsonParseException("structure root must be an object");
@@ -124,7 +147,8 @@ public final class GTMultiblockPattern {
             wildcard = singleCharacter(object.get("any").getAsString(), "'any'");
         }
 
-        Map<Character, String> keys = parseKeys(object);
+        Map<Character, String> states = new LinkedHashMap<>();
+        Map<Character, String> keys = parseKeys(object, states);
         List<List<String>> layers = parseLayers(object, keys, wildcard);
 
         JsonElement masterElement = object.get("master");
@@ -137,7 +161,7 @@ public final class GTMultiblockPattern {
                     "'master' symbol '" + masterSymbol + "' is not declared in 'keys'");
         }
 
-        return new GTMultiblockPattern(layers, keys, wildcard, locate(layers, masterSymbol));
+        return new GTMultiblockPattern(layers, keys, states, wildcard, locate(layers, masterSymbol));
     }
 
     private static char singleCharacter(String value, String field) {
@@ -170,7 +194,8 @@ public final class GTMultiblockPattern {
         return found;
     }
 
-    private static Map<Character, String> parseKeys(JsonObject object) {
+    private static Map<Character, String> parseKeys(JsonObject object,
+                                                    Map<Character, String> states) {
         JsonElement element = object.get("keys");
         if (element == null || !element.isJsonObject()) {
             throw new JsonParseException("missing 'keys' object");
@@ -183,8 +208,28 @@ public final class GTMultiblockPattern {
                 throw new JsonParseException("key '" + entry.getKey() + "' is reserved");
             }
             keys.put(symbol, parseKeyValue(entry.getValue(), entry.getKey()));
+            String state = parseKeyState(entry.getValue());
+            if (state != null) {
+                states.put(symbol, state);
+            }
         }
         return keys;
+    }
+
+    /**
+     * The optional {@code state} text on a key, or {@code null} when it declares none.
+     *
+     * <p>Left unvalidated here: parsing it needs a {@code HolderLookup}, which a data reload does not
+     * hand us, so the builder resolves and reports it instead. A typo then costs one placement
+     * rather than discarding the whole structure.</p>
+     */
+    @Nullable
+    private static String parseKeyState(JsonElement element) {
+        if (!element.isJsonObject()) {
+            return null;
+        }
+        JsonElement state = element.getAsJsonObject().get("state");
+        return state == null || !state.isJsonPrimitive() ? null : state.getAsString();
     }
 
     /**

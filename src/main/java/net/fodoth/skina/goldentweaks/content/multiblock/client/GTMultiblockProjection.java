@@ -24,6 +24,16 @@ public final class GTMultiblockProjection {
     @Nullable
     private static ResourceKey<Level> dimension;
 
+    /**
+     * Which tier's shape is being drawn.
+     *
+     * <p>Chosen by how many projectors the player held when they opened the projection, and kept
+     * here because the shape is re-read every frame: the count in hand can change while the
+     * projection is up, and it would be wrong for the outline to change under the player without
+     * them asking.</p>
+     */
+    private static int tier = 1;
+
     /** Wall-clock deadline, so the countdown is unaffected by frame rate. */
     private static long expiresAt;
 
@@ -46,15 +56,15 @@ public final class GTMultiblockProjection {
     }
 
     /** Shows the host's projection, or hides it when the same host is already projected. */
-    public static void toggle(BlockPos pos) {
+    public static void toggle(BlockPos pos, int wantedTier) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
             return;
         }
-        if (pos.equals(hostPos) && level.dimension().equals(dimension)) {
+        if (pos.equals(hostPos) && level.dimension().equals(dimension) && wantedTier == tier) {
             clear();
         } else {
-            show(pos);
+            show(pos, wantedTier);
         }
     }
 
@@ -65,16 +75,22 @@ public final class GTMultiblockProjection {
      * would hide it again when the same host was already being projected. Showing it again also
      * restarts the countdown.</p>
      */
-    public static void show(BlockPos pos) {
+    public static void show(BlockPos pos, int wantedTier) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
             return;
         }
         hostPos = pos.immutable();
         dimension = level.dimension();
+        tier = wantedTier;
         long lifetime = lifetimeMs();
         // Zero (or negative, if the config were ever loosened) means "stay until dismissed".
         expiresAt = lifetime > 0L ? System.currentTimeMillis() + lifetime : Long.MAX_VALUE;
+    }
+
+    /** The tier whose shape is currently drawn. */
+    public static int tier() {
+        return tier;
     }
 
     /**

@@ -1,0 +1,199 @@
+{
+  "layers": [
+    [
+      "ccccccccc",
+      "cfgggggfc",
+      "cghhhhhgc",
+      "cghhhhhgc",
+      "cghhhhhgc",
+      "cghhhhhgc",
+      "cghhhhhgc",
+      "cfgiiigfc",
+      "ccccccccc"
+    ],
+    [
+      "ooooooooo",
+      "ojkkkkkjo",
+      "olooooolo",
+      "oloxxxolo",
+      "oloxxxolo",
+      "oloxxxolo",
+      "olooooolo",
+      "ojmooonjo",
+      "ooooooooo"
+    ],
+    [
+      "ooooooooo",
+      "ojooooojo",
+      "ooooooooo",
+      "oooxxxooo",
+      "oooxoxooo",
+      "oooxaxooo",
+      "ooooooooo",
+      "ojpooopjo",
+      "ooooooooo"
+    ],
+    [
+      "ooooooooo",
+      "ojooooojo",
+      "ooooooooo",
+      "oooxxxooo",
+      "oooxbxooo",
+      "oooxxxooo",
+      "ooooooooo",
+      "ojooooojo",
+      "ooooooooo"
+    ],
+    [
+      "oroooooro",
+      "sjtouosjt",
+      "ovooooovo",
+      "ooooooooo",
+      "ouooooouo",
+      "ooooooooo",
+      "oroooooro",
+      "sjtooosjt",
+      "ovooooovo"
+    ],
+    [
+      "ooooooooo",
+      "ogwyzy0go",
+      "o1222223o",
+      "o4222225o",
+      "oz22222zo",
+      "o4222225o",
+      "o6222227o",
+      "og89z9Ago",
+      "ooooooooo"
+    ],
+    [
+      "ooooooooo",
+      "oocccccoo",
+      "ocoooooco",
+      "ocoooooco",
+      "ocoooooco",
+      "ocoooooco",
+      "ocoooooco",
+      "oocccccoo",
+      "ooooooooo"
+    ]
+  ],
+  "keys": {
+    "a": "goldentweaks:chemical_plant_controller",
+    "b": "goldentweaks:coil_copper",
+    "x": "#goldentweaks:multiblock/casing",
+    "c": {
+      "block": "minecraft:waxed_cut_copper_slab",
+      "state": "minecraft:waxed_cut_copper_slab[type=bottom,waterlogged=false]"
+    },
+    "f": {
+      "block": "dndecor:copper_boiler",
+      "state": "dndecor:copper_boiler[axis=y,size=small]"
+    },
+    "g": "minecraft:waxed_cut_copper",
+    "h": "dndecor:waxed_copper_floor",
+    "i": {
+      "block": "minecraft:waxed_cut_copper_stairs",
+      "state": "minecraft:waxed_cut_copper_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]"
+    },
+    "j": {
+      "block": "dndecor:copper_sheet_metal",
+      "state": "dndecor:copper_sheet_metal[axis=y,south=false,west=false,east=false,north=false]"
+    },
+    "k": {
+      "block": "create:copper_bars",
+      "state": "create:copper_bars[south=false,west=true,east=true,north=false]"
+    },
+    "l": {
+      "block": "create:copper_bars",
+      "state": "create:copper_bars[south=true,west=false,east=false,north=true]"
+    },
+    "m": {
+      "block": "create:copper_bars",
+      "state": "create:copper_bars[south=false,west=true,east=false,north=false]"
+    },
+    "n": {
+      "block": "create:copper_bars",
+      "state": "create:copper_bars[south=false,west=false,east=true,north=false]"
+    },
+    "p": {
+      "block": "minecraft:lantern",
+      "state": "minecraft:lantern[hanging=false,waterlogged=false]"
+    },
+    "r": {
+      "block": "dndecor:copper_cross_bolt",
+      "state": "dndecor:copper_cross_bolt[facing=south,rotation=180,waterlogged=false]"
+    },
+    "s": {
+      "block": "dndecor:copper_cross_bolt",
+      "state": "dndecor:copper_cross_bolt[facing=west,rotation=180,waterlogged=false]"
+    },
+    "t": {
+      "block": "dndecor:copper_cross_bolt",
+      "state": "dndecor:copper_cross_bolt[facing=east,rotation=180,waterlogged=false]"
+    },
+    "u": {
+      "block": "minecraft:lantern",
+      "state": "minecraft:lantern[hanging=true,waterlogged=false]"
+    },
+    "v": {
+      "block": "dndecor:copper_cross_bolt",
+      "state": "dndecor:copper_cross_bolt[facing=north,rotation=180,waterlogged=false]"
+    },
+    "w": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=west,half=top,shape=inner_left,waterlogged=false]"
+    },
+    "y": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=north,half=top,shape=straight,waterlogged=false]"
+    },
+    "z": "createframed:copper_window",
+    "0": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=east,half=top,shape=inner_right,waterlogged=false]"
+    },
+    "1": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=south,half=top,shape=inner_right,waterlogged=false]"
+    },
+    "2": {
+      "block": "dndecor:copper_catwalk",
+      "state": "dndecor:copper_catwalk[layer=8,waterlogged=false]"
+    },
+    "3": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=south,half=top,shape=inner_left,waterlogged=false]"
+    },
+    "4": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=east,half=top,shape=straight,waterlogged=false]"
+    },
+    "5": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=west,half=top,shape=straight,waterlogged=false]"
+    },
+    "6": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=north,half=top,shape=inner_left,waterlogged=false]"
+    },
+    "7": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=north,half=top,shape=inner_right,waterlogged=false]"
+    },
+    "8": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=west,half=top,shape=inner_right,waterlogged=false]"
+    },
+    "9": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=south,half=top,shape=straight,waterlogged=false]"
+    },
+    "A": {
+      "block": "create:waxed_copper_shingle_stairs",
+      "state": "create:waxed_copper_shingle_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]"
+    }
+  },
+  "master": "a",
+  "any": "o"
+}

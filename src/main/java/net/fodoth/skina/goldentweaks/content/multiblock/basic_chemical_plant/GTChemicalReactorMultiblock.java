@@ -57,7 +57,7 @@ public final class GTChemicalReactorMultiblock {
 
     public static final DeferredItem<BlockItem> MACHINE_ITEM =
             ITEMS.register("chemical_plant_controller",
-                    () -> new GTMachineItem(MACHINE.get(), new Item.Properties()));
+                    () -> new GTChemicalReactorItem(MACHINE.get(), new Item.Properties()));
 
     @SuppressWarnings("ConstantConditions")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GTMachineBlockEntity>>

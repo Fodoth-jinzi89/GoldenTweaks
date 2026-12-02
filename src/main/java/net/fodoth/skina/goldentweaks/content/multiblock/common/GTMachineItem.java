@@ -48,6 +48,10 @@ public class GTMachineItem extends BlockItem {
     private static final String CONTROLLER_VALUE = "tooltip.goldentweaks.chemical_reactor.controller.value";
     private static final String COIL_NAME = "block.goldentweaks.coil_copper";
     private static final String COIL_VALUE = "tooltip.goldentweaks.chemical_reactor.coil.value";
+    /** {@code 附加方块} — the decorative blocks a higher tier wraps its machinery in. */
+    private static final String EXTRA_NAME = "tooltip.goldentweaks.chemical_reactor.extra.value";
+    /** The cycling prompt shown under a multi-tier machine's breakdown. */
+    private static final String TIER_SCROLL_HINT = "tooltip.goldentweaks.chemical_reactor.tier.cycle";
     /** {@code ：任意%s} — the casing the machine is built from fills the blank. */
     private static final String FREE_NOTE = "tooltip.goldentweaks.chemical_reactor.structure.any";
 
@@ -93,6 +97,43 @@ public class GTMachineItem extends BlockItem {
      * subclassing contract, not an implementation detail.</p>
      */
     public record Part(int minimum, String nameKey) {
+    }
+
+    /**
+     * One tier's authored breakdown.
+     *
+     * <p>A record rather than seven more overridable methods: a tier is a set of figures that belong
+     * together, and a machine with two tiers would otherwise have to answer "which one?" on every
+     * one of them.</p>
+     *
+     * @param tier       the tier this describes, one-based
+     * @param sizeX      block extent along the width axis
+     * @param sizeY      block extent along the depth axis
+     * @param sizeZ      block extent along the height axis
+     * @param controller which layer the controller sits on
+     * @param coils      how many coil blocks the shape requires; zero for none
+     * @param shells     minimum casing count the shape check enforces
+     * @param extra      additional non-core blocks, or zero when the tier is the machinery alone
+     * @param parts      the hatch list
+     */
+    public record Shape(int tier, int sizeX, int sizeY, int sizeZ, int controller,
+                        int coils, int shells, int extra, List<Part> parts) {
+    }
+
+    /**
+     * The breakdown for a tier.
+     *
+     * <p>Defaults to a single-tier machine built from the hooks, so a machine that never grew a
+     * second shape needs no changes. A machine with more than one overrides this.</p>
+     */
+    protected Shape shapeOf(int tier) {
+        return new Shape(tier, sizeX(), sizeY(), sizeZ(), controllerLayer(),
+                coilCount(), MIN_SHELLS, 0, parts());
+    }
+
+    /** Highest tier this item describes; used by the scroll handler to wrap around. */
+    public int tierCount() {
+        return 1;
     }
 
     /** The shell key this item's tooltip names; set per machine through the constructor. */
@@ -160,7 +201,7 @@ public class GTMachineItem extends BlockItem {
                 .append(Component.translatable(parallelCircuitKey()).withStyle(ChatFormatting.GREEN)));
 
         if (shiftDown()) {
-            addStructure(tooltip);
+            addStructure(stack, tooltip);
         } else {
             tooltip.add(Component.translatable(SHIFT_PROMPT).withStyle(ChatFormatting.DARK_GRAY)
                     .append(Component.translatable(SHIFT_KEY).withStyle(ChatFormatting.WHITE))
@@ -179,25 +220,53 @@ public class GTMachineItem extends BlockItem {
                 && net.minecraft.client.gui.screens.Screen.hasShiftDown();
     }
 
-    /** The breakdown behind the Shift prompt. */
-    private void addStructure(List<Component> tooltip) {
-        tooltip.add(sizeLine());
+    /**
+     * The breakdown behind the Shift prompt.
+     *
+     * @param stack the hovered stack, which decides which tier is described
+     */
+    private void addStructure(ItemStack stack, List<Component> tooltip) {
+        Shape shape = shapeOf(GTStructureTierPreview.tier(stack, tierCount()));
+        tooltip.add(sizeLine(shape));
         tooltip.add(Component.translatable(STRUCT_HEADER).withStyle(ChatFormatting.WHITE));
         // The tier sits directly above the controller, so the two lines read as one block: this is
         // what the machine is, that is where it goes.
-        tooltip.add(tierLine());
-        tooltip.add(controllerLine());
+        tooltip.add(tierLine(shape));
+        tooltip.add(controllerLine(shape));
         // The coil is part of the shape, not a port, so it is named before the optional list. A
         // machine whose shape has none says nothing rather than quoting a zero.
-        if (coilCount() > 0) {
-            tooltip.add(coilLine());
+        if (shape.coils() > 0) {
+            tooltip.add(coilLine(shape));
+        }
+        // Tiers above the machinery add a shell of their own; one line rather than the full list,
+        // because those blocks are decorative and the count is what the player is buying.
+        if (shape.extra() > 0) {
+            tooltip.add(extraLine(shape));
         }
 
-        for (Part part : parts()) {
+        for (Part part : shape.parts()) {
             tooltip.add(partLine(part, this.casingKey));
         }
         tooltip.add(Component.translatable(BOOST).withStyle(ChatFormatting.BLUE));
         tooltip.add(Component.translatable(HINT).withStyle(ChatFormatting.GREEN));
+
+        // Only when there is something to switch between: a single-tier machine would be offering a
+        // list that never changes.
+        if (tierCount() > 1) {
+            tooltip.add(Component.translatable(TIER_SCROLL_HINT).withStyle(ChatFormatting.AQUA));
+        }
+    }
+
+    /**
+     * {@code 204 附加方块}, in the same colours as the coil line.
+     *
+     * <p>Counted rather than listed: a higher tier wraps the machinery in a decorative shell built
+     * from a dozen block types, and naming them all would bury the hatches that actually matter.</p>
+     */
+    private Component extraLine(Shape shape) {
+        return Component.literal(INDENT + shape.extra()).withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(" "))
+                .append(Component.translatable(EXTRA_NAME).withStyle(ChatFormatting.WHITE));
     }
 
     /**
@@ -206,11 +275,11 @@ public class GTMachineItem extends BlockItem {
      * <p>No colon: the value is short enough that a separator only adds noise, and the light blue
      * reads as a heading for the controller line right below it.</p>
      */
-    private Component tierLine() {
+    private Component tierLine(Shape shape) {
         return Component.literal(INDENT)
                 .append(Component.translatable(TIER_LABEL).withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(" "))
-                .append(Component.translatable(TIER_VALUE, String.valueOf(tier()))
+                .append(Component.translatable(TIER_VALUE, String.valueOf(shape.tier()))
                         .withStyle(ChatFormatting.AQUA));
     }
 
@@ -221,10 +290,10 @@ public class GTMachineItem extends BlockItem {
      * they sit in the structure file. Written out rather than read from the pattern for the same
      * reason the rest of the breakdown is fixed: the tooltip describes the authored shape.</p>
      */
-    private Component coilLine() {
+    private Component coilLine(Shape shape) {
         // No "+" here: the coil count is exact, unlike the ports below which are "zero or more".
         // Same colours as the part lines, so the list reads as one block.
-        return Component.literal(INDENT + coilCount()).withStyle(ChatFormatting.GOLD)
+        return Component.literal(INDENT + shape.coils()).withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(" "))
                 .append(Component.translatable(COIL_NAME).withStyle(ChatFormatting.WHITE))
                 .append(Component.translatable(COIL_VALUE).withStyle(ChatFormatting.DARK_GRAY));
@@ -247,16 +316,16 @@ public class GTMachineItem extends BlockItem {
      * structure file is written in — layers, width, depth — because those are the three figures a
      * player comparing the file against the machine will be looking for.</p>
      */
-    private Component sizeLine() {
+    private Component sizeLine(Shape shape) {
         ChatFormatting value = ChatFormatting.GOLD;
         ChatFormatting dim = ChatFormatting.DARK_GRAY;
 
         MutableComponent line = Component.translatable(SIZE_LABEL).withStyle(ChatFormatting.WHITE)
-                .append(Component.literal(String.valueOf(sizeX())).withStyle(value))
+                .append(Component.literal(String.valueOf(shape.sizeX())).withStyle(value))
                 .append(Component.translatable(SIZE_AXIS).withStyle(dim))
-                .append(Component.literal(String.valueOf(sizeY())).withStyle(value))
+                .append(Component.literal(String.valueOf(shape.sizeY())).withStyle(value))
                 .append(Component.translatable(SIZE_AXIS).withStyle(dim))
-                .append(Component.literal(String.valueOf(sizeZ())).withStyle(value))
+                .append(Component.literal(String.valueOf(shape.sizeZ())).withStyle(value))
                 .append(Component.literal(" (").withStyle(dim));
         // The axes are named, not numbered: L, W and H are the file's own vocabulary.
         line.append(Component.literal("L").withStyle(value))
@@ -269,11 +338,11 @@ public class GTMachineItem extends BlockItem {
     }
 
     /** {@code 控制器：第二层，正面中央}, indented with the rest of the structure block. */
-    private Component controllerLine() {
+    private Component controllerLine(Shape shape) {
         return Component.literal(INDENT)
                 .append(Component.translatable(CONTROLLER_LABEL).withStyle(ChatFormatting.WHITE))
                 .append(Component.translatable(CONTROLLER_VALUE,
-                                String.valueOf(controllerLayer()))
+                                String.valueOf(shape.controller()))
                         .withStyle(ChatFormatting.DARK_GRAY));
     }
 

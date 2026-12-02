@@ -5,6 +5,7 @@ import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
+import net.fodoth.skina.goldentweaks.GoldenTweaks;
 import net.fodoth.skina.goldentweaks.content.multiblock.advanced_chemical_plant.GTAdvancedChemicalReactionRecipes;
 import net.fodoth.skina.goldentweaks.content.multiblock.advanced_chemical_plant.GTAdvancedChemicalReactorMultiblock;
 import net.fodoth.skina.goldentweaks.content.multiblock.common.GTChemicalReactionRecipes;
@@ -17,6 +18,7 @@ import net.fodoth.skina.goldentweaks.content.multiblock.basic_chemical_plant.GTC
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
@@ -85,6 +87,18 @@ public final class GTChemicalReactionEmiPlugin implements EmiPlugin {
                     ResourceLocation.fromNamespaceAndPath("goldentweaks", "structure/chemical_reactor")));
         }
 
+        // Written pages about each machine: what it is for, what it takes, how big it is. Built from
+        // the structure files rather than hand-written item lists, so the material tally cannot drift
+        // away from the shape the projector builds.
+        registry.addCategory(GTMultiblockInfoEmiRecipe.category());
+        addInfoPage(registry, "chemical_reactor",
+                GTChemicalReactorMultiblock.MACHINE_ITEM.get(), "block.goldentweaks.chemical_plant_controller");
+        addInfoPage(registry, "advanced_chemical_reactor",
+                GTAdvancedChemicalReactorMultiblock.MACHINE_ITEM.get(),
+                "block.goldentweaks.advanced_chemical_plant_controller");
+        addInfoPage(registry, "vacuum_cooler",
+                GTVacuumCoolerMultiblock.MACHINE_ITEM.get(), "block.goldentweaks.vacuum_cooler_controller");
+
         // EMI places its own panels around whatever space a screen announces. The kettle draws a
         // side pane outside its main panel, so without this it lays the recipe list straight over
         // that pane — in both its collapsed and expanded sizes.
@@ -104,6 +118,29 @@ public final class GTChemicalReactionEmiPlugin implements EmiPlugin {
         return new Bounds(screen.panelLeft(), screen.panelTop(),
                 screen.sidebarRight() - screen.panelLeft(),
                 screen.sidebarBottom() - screen.panelTop());
+    }
+
+    /**
+     * Adds one machine's info page.
+     *
+     * @param structure the structure file name, without namespace or extension
+     * @param machine   the machine's item, shown on the page and indexed as its catalyst
+     * @param nameKey   the machine's own name, already in the language files
+     */
+    private static void addInfoPage(EmiRegistry registry, String structure,
+                                    Item machine, String nameKey) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(GoldenTweaks.MODID,
+                "multiblock_info/" + structure);
+
+        GTMultiblockInfoEmiRecipe page = new GTMultiblockInfoEmiRecipe(
+                id, new ItemStack(machine), nameKey,
+                "gui.goldentweaks.multiblock_info." + structure);
+
+        // No workstation is registered on purpose. EMI maps a workstation to every recipe in its
+        // category, so registering any of the three machines would make "uses" on one host answer
+        // with all three pages. The machine is already the recipe's catalyst, which is indexed per
+        // recipe, so the key lands on exactly the page for the machine that was looked up.
+        registry.addRecipe(page);
     }
 
     /**

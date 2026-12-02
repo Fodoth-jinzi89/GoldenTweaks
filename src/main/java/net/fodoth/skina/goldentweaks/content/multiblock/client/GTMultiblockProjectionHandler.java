@@ -13,7 +13,7 @@ public final class GTMultiblockProjectionHandler {
     private GTMultiblockProjectionHandler() {
     }
 
-    public static void show(BlockPos hostPos) {
-        GTMultiblockProjection.show(hostPos);
+    public static void show(BlockPos hostPos, int tier) {
+        GTMultiblockProjection.show(hostPos, tier);
     }
 }

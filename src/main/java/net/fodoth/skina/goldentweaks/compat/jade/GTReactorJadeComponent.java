@@ -82,6 +82,16 @@ public final class GTReactorJadeComponent implements IBlockComponentProvider {
         GTReactorStatus status = statusOf(root);
         boolean running = status == GTReactorStatus.PROCESSING;
 
+        // Above everything else: which shape this host is. A player who built the wrong tier needs
+        // to see that before the state, not buried under the readings that assume the shape.
+        int structureTier = root.getInt(GTReactorJadeProvider.STRUCTURE_TIER);
+        if (structureTier > 0) {
+            tooltip.add(Component.translatable("gui.goldentweaks.jade.structure_tier.label")
+                    .withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(String.valueOf(structureTier))
+                            .withStyle(ChatFormatting.AQUA)));
+        }
+
         // Line one: the machine's own state. A running craft has its progress drawn as a bar below,
         // so the counters are left off this line to avoid saying the same thing twice.
         tooltip.add(statusLine(root, status));

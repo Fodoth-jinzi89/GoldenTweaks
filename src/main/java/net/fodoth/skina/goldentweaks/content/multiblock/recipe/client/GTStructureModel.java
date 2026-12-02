@@ -1,5 +1,6 @@
 package net.fodoth.skina.goldentweaks.content.multiblock.recipe.client;
 
+import net.fodoth.skina.goldentweaks.content.multiblock.common.GTMultiblockBuilder;
 import net.fodoth.skina.goldentweaks.content.multiblock.common.GTMultiblockPattern;
 import net.fodoth.skina.goldentweaks.content.multiblock.common.GTMultiblockStructures;
 import net.minecraft.core.BlockPos;
@@ -111,14 +112,22 @@ public final class GTStructureModel {
                         // a lie, and counting it would inflate the material list.
                         continue;
                     }
-                    BlockState state = resolve(pattern.keyAt(symbol), shell);
+                    BlockState state = resolve(pattern.keyAt(symbol), pattern.stateAt(symbol), shell);
                     if (state == null) {
                         continue;
                     }
                     // Rows run north to south and layers bottom up, so the row index is the Z offset
                     // and the layer index the Y one.
                     BlockPos pos = new BlockPos(column, layer, row);
-                    cells.add(new Cell(pos, faceCamera(state), candidates(pattern.keyAt(symbol))));
+                    // A declared state was authored in the structure file's own frame, which the
+                    // preview's plain (column, layer, row) layout does not share — so its directions
+                    // have to be carried across. A symbol that pins no orientation is instead turned
+                    // to face the camera, which is what makes the controller read as a machine
+                    // rather than a blank wall.
+                    BlockState drawn = pattern.stateAt(symbol) == null
+                            ? faceCamera(state)
+                            : GTMultiblockBuilder.reorientForPreview(state);
+                    cells.add(new Cell(pos, drawn, candidates(pattern.keyAt(symbol))));
                 }
             }
         }
@@ -280,9 +289,15 @@ public final class GTStructureModel {
      * <p>A tag stands for a family that includes ports, so it resolves to the shell rather than to
      * whichever member the registry lists first. An explicit block id is honoured as written — that
      * is how the controller and any deliberately distinct part is named.</p>
+     *
+     * <p>A symbol that declares a {@code state} is drawn in exactly that state: stairs keep their
+     * {@code facing} and {@code half}, slabs their {@code type}, boilers their {@code axis}. Without
+     * this every decorative block in a tier-two shape came out in its default state, which turned a
+     * furnished interior into a pile of unoriented cubes.</p>
      */
     @Nullable
-    private static BlockState resolve(@Nullable String key, @Nullable Block shell) {
+    private static BlockState resolve(@Nullable String key, @Nullable String declared,
+                                      @Nullable Block shell) {
         if (key == null) {
             return null;
         }
@@ -295,7 +310,7 @@ public final class GTStructureModel {
             return null;
         }
         return BuiltInRegistries.BLOCK.getOptional(id)
-                .map(Block::defaultBlockState)
+                .map(block -> GTMultiblockBuilder.applyDeclaredState(declared, block))
                 .orElse(null);
     }
 

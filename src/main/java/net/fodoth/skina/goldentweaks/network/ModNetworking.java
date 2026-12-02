@@ -11,6 +11,7 @@ import net.fodoth.skina.goldentweaks.network.packet.C2SPortTextPacket;
 import net.fodoth.skina.goldentweaks.network.packet.C2SPortTogglePacket;
 import net.fodoth.skina.goldentweaks.network.packet.C2SSsContraptionAttackPacket;
 import net.fodoth.skina.goldentweaks.network.packet.C2SUpdatePickupSettingsPacket;
+import net.fodoth.skina.goldentweaks.network.packet.C2SMachineStructureTierPacket;
 import net.fodoth.skina.goldentweaks.network.packet.S2CReactionProductsPacket;
 import net.fodoth.skina.goldentweaks.network.packet.S2CRecipeLockPacket;
 import net.fodoth.skina.goldentweaks.network.packet.S2CConsumableSyncPacket;
@@ -49,6 +50,12 @@ public class ModNetworking {
                 C2SSelectArcaneRecipePacket.TYPE,
                 C2SSelectArcaneRecipePacket.STREAM_CODEC,
                 C2SSelectArcaneRecipePacket::handle
+        );
+
+        registrar.playToServer(
+                C2SMachineStructureTierPacket.TYPE,
+                C2SMachineStructureTierPacket.STREAM_CODEC,
+                C2SMachineStructureTierPacket::handle
         );
 
         registrar.playToServer(

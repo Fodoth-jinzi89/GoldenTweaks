@@ -111,6 +111,20 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
     /** Structure check period, in both directions: ten seconds. */
     public static final int STRUCTURE_CHECK_INTERVAL_TICKS = 200;
 
+    /**
+     * Tier the host builds when nothing has chosen one.
+     *
+     * <p>Also the tier a freshly placed host starts at, so an untouched machine behaves exactly as
+     * it did before tiers existed.</p>
+     */
+    public static final int DEFAULT_STRUCTURE_TIER = 1;
+
+    /**
+     * Most tiers a shape may have. Bounded because the projector derives a tier from how many it
+     * is holding, and a stack of 64 must not turn into 64 different structures.
+     */
+    public static final int MAX_STRUCTURE_TIER = 2;
+
     /** The controller slot behaves like an ordinary storage slot, so it stacks to a full stack. */
     public static final int CONTROLLER_SLOT_LIMIT = 64;
 
@@ -122,6 +136,20 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
      * the machine starts again, so it always describes the most recent stop.</p>
      */
     private GTReactorStatus stopReason = GTReactorStatus.OFF;
+
+    /**
+     * Which tier shape this host assembles.
+     *
+     * <p>Held on the entity rather than as a block state property on purpose: the blockstate already
+     * has six bits (facing, mirrored, running, crafting, roll, formed) and every one of them
+     * multiplies the variant count, so a seventh would have doubled 384 files' worth of models for a
+     * value that never needs to be read while rendering the block itself.</p>
+     *
+     * <p>The projector writes it when a player picks a tier, and every later step — the shape
+     * match, the build pass, the panel readout — reads it back from here, so there is one answer
+     * rather than a value agreed between two places.</p>
+     */
+    private int structureTier = DEFAULT_STRUCTURE_TIER;
 
     /**
      * The craft read back from disk, waiting for the shape to be re-resolved.
@@ -223,6 +251,8 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
     private static final String TAG_OVERCLOCK_LIMIT = "OverclockLimit";
     /** Parallel ceiling; see {@link #ALWAYS_MAX_PARALLEL}. */
     private static final String TAG_PARALLEL_LIMIT = "ParallelLimit";
+    /** Which tier shape this host is building; absent means {@link #DEFAULT_STRUCTURE_TIER}. */
+    private static final String TAG_STRUCTURE_TIER = "StructureTier";
 
     /**
      * Starts at one so the very first server tick performs a check.
@@ -1092,6 +1122,26 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         return Math.max(1, length);
     }
 
+    /**
+     * The run time a recipe actually takes on this host, before overclocking.
+     *
+     * <p>Tier two of the basic kettle is a larger shape built around the same controller, and every
+     * recipe runs a fifth faster on it. Applied to the base length rather than to the finished
+     * figure so that an overclocked craft gets the same relative benefit; the floor of one tick
+     * still holds, since a craft cannot take less than a tick however much is stacked on it.</p>
+     *
+     * <p>Only the basic kettle has a tier two — the other machines answer
+     * {@link #structureTier()} with the default, so they pass through unchanged.</p>
+     */
+    private int tieredLength(int baseLength) {
+        if (this.structureTier <= DEFAULT_STRUCTURE_TIER) {
+            return baseLength;
+        }
+        // A fifth off, rounded down but never to zero: 20% of a short craft can be less than a tick,
+        // and a recipe that completes instantly would skip the energy charge entirely.
+        return Math.max(1, baseLength - baseLength / 5);
+    }
+
     /** Applies the pinned overclock to a freshly started craft. */
     private void applyOverclock(MatchedMultiblockRecipe recipe) {
         // The record's int is already saturated, so the exact bill is rebuilt from runCost, which
@@ -1108,7 +1158,8 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         }
 
         this.activeOverclock = steps;
-        this.maxProgress = overclockedLength(recipe.processingTime(), this.activeOverclock);
+        this.maxProgress = overclockedLength(tieredLength(recipe.processingTime()),
+                this.activeOverclock);
         this.progress = 0;
         this.setChanged();
         syncToClient();
@@ -1160,7 +1211,77 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
 
     @Override
     protected ResourceLocation getPatternId() {
-        return ResourceLocation.fromNamespaceAndPath(GoldenTweaks.MODID, getMachineId());
+        return ResourceLocation.fromNamespaceAndPath(GoldenTweaks.MODID, structureId(structureTier));
+    }
+
+    /**
+     * The structure file a tier uses, relative to {@code multiblock/structures}.
+     *
+     * <p>Tier one keeps the plain machine id so every existing save and structure file stays as it
+     * was; higher tiers append {@code _t<tier>}. Kept static so the projector and the builder can
+     * name a tier's shape without an entity in hand.</p>
+     */
+    public static String structureId(int tier) {
+        return tier <= DEFAULT_STRUCTURE_TIER ? MACHINE_ID : MACHINE_ID + "_t" + tier;
+    }
+
+    /**
+     * The tier a player is asking for by holding a given number of projectors.
+     *
+     * <p>One projector means the base shape; anything more means the top tier. Written as a count
+     * rule rather than a per-item choice so the projector stays an ordinary item — there is no
+     * component to inspect, and the number in hand is already visible to the player.</p>
+     *
+     * <p>Clamped to {@link #MAX_STRUCTURE_TIER}, which is why a stack of 64 does not mean tier 64.</p>
+     */
+    public static int tierForProjectorCount(int count) {
+        if (count <= 1) {
+            return DEFAULT_STRUCTURE_TIER;
+        }
+        return Math.min(MAX_STRUCTURE_TIER, 1 + (count - 1));
+    }
+
+    /**
+     * Whether a tier has a shape authored for it.
+     *
+     * <p>Checked rather than assumed: a machine may only have a base shape, in which case a projector
+     * held in a stack must not claim a tier that no structure file describes.</p>
+     */
+    public static boolean hasTier(int tier) {
+        return GTMultiblockStructures.layout(
+                ResourceLocation.fromNamespaceAndPath(GoldenTweaks.MODID, structureId(tier))) != null;
+    }
+
+    /** Which tier shape this host is currently assembled from or building. */
+    public int structureTier() {
+        return this.structureTier;
+    }
+
+    /**
+     * Points the host at a different tier shape.
+     *
+     * <p>An assembled machine cannot simply switch: the shape it matched no longer describes what
+     * is standing around it, and every binding it holds — the ports, the energy census, the craft in
+     * flight — was resolved against the old cells. So a formed host refuses the change and says why,
+     * and the player dismantles first.</p>
+     *
+     * @return whether the tier was applied
+     */
+    public boolean setStructureTier(int tier) {
+        int wanted = Math.max(DEFAULT_STRUCTURE_TIER, Math.min(MAX_STRUCTURE_TIER, tier));
+        if (wanted == this.structureTier) {
+            return false;
+        }
+        if (isFormed()) {
+            return false;
+        }
+        this.structureTier = wanted;
+        // The old assembly, if any, was matched against the other shape and must not survive.
+        invalidateStructure();
+        setChanged();
+        syncToClient();
+        refreshStructure();
+        return true;
     }
 
     @Override
@@ -1709,8 +1830,8 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         int length = resumed.processingTime();
         // The saved length is only trusted as far as the recipe agrees with it: the overclock that
         // produced it may no longer be reachable, and a longer run would never end.
-        this.maxProgress = Math.max(1, Math.min(this.pendingLength, overclockedLength(length,
-                Math.max(0, this.activeOverclock))));
+        this.maxProgress = Math.max(1, Math.min(this.pendingLength,
+                overclockedLength(tieredLength(length), Math.max(0, this.activeOverclock))));
         this.progress = Math.max(0, Math.min(this.pendingProgress, this.maxProgress));
         this.activeRecipe = resumed;
         // Billing is driven by runCost, and this path rebuilds the record from the recipe
@@ -4352,6 +4473,10 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         this.parallelLimit = tag.contains(TAG_PARALLEL_LIMIT)
                 ? tag.getInt(TAG_PARALLEL_LIMIT)
                 : ALWAYS_MAX_PARALLEL;
+        // Absent means tier one: every machine saved before tiers existed is a tier one shape.
+        this.structureTier = tag.contains(TAG_STRUCTURE_TIER)
+                ? Math.max(DEFAULT_STRUCTURE_TIER, Math.min(MAX_STRUCTURE_TIER, tag.getInt(TAG_STRUCTURE_TIER)))
+                : DEFAULT_STRUCTURE_TIER;
         // A craft that was in flight resumes where it stopped. Only the identity and the counters
         // are read here — the ports' contents were saved with the ports themselves, and the recipe
         // is looked up again once the shape exists, because there is no world to look it up in yet.
@@ -4393,6 +4518,7 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         tag.putBoolean(TAG_RUNNING, this.running);
         tag.putInt(TAG_OVERCLOCK_LIMIT, this.overclockLimit);
         tag.putInt(TAG_PARALLEL_LIMIT, this.parallelLimit);
+        tag.putInt(TAG_STRUCTURE_TIER, this.structureTier);
         // A craft's inputs are taken when it starts, so a run that is not saved is a run whose
         // ingredients are destroyed by logging out. Saved by id rather than by value: the recipe
         // manager owns the instances, and one that no longer exists must simply not resume.
@@ -4433,6 +4559,9 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         tag.putBoolean(TAG_RUNNING, this.running);
         tag.putInt(TAG_OVERCLOCK_LIMIT, this.overclockLimit);
         tag.putInt(TAG_PARALLEL_LIMIT, this.parallelLimit);
+        // Shipped to the client so the panel and the projector can name the tier without a second
+        // round trip; the shape itself is resolved server-side either way.
+        tag.putInt(TAG_STRUCTURE_TIER, this.structureTier);
         return tag;
     }
 
@@ -4447,6 +4576,9 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         this.parallelLimit = tag.contains(TAG_PARALLEL_LIMIT)
                 ? tag.getInt(TAG_PARALLEL_LIMIT)
                 : ALWAYS_MAX_PARALLEL;
+        this.structureTier = tag.contains(TAG_STRUCTURE_TIER)
+                ? Math.max(DEFAULT_STRUCTURE_TIER, Math.min(MAX_STRUCTURE_TIER, tag.getInt(TAG_STRUCTURE_TIER)))
+                : DEFAULT_STRUCTURE_TIER;
     }
 
     private void writeDisplayState(CompoundTag tag, HolderLookup.Provider registries) {

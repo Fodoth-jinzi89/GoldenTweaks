@@ -132,7 +132,7 @@ public final class GTProjectorHostHandler {
         // build that filled everything would just flash and vanish once the machine forms, so
         // nothing is sent in that case.
         if (result.incomplete() && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.connection.send(new S2CShowMultiblockProjectionPacket(pos));
+            serverPlayer.connection.send(new S2CShowMultiblockProjectionPacket(pos, tile.structureTier()));
         }
 
         // Never let the sneak-right-click reach the block: that would open the GUI instead.

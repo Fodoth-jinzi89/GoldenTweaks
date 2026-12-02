@@ -18,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.appliedenergistics.yoga.YogaFlexDirection;
 import org.jetbrains.annotations.Nullable;
 
@@ -61,8 +62,38 @@ public final class GTStructurePreview {
      */
     public static final int SCENE_HEIGHT = 126;
 
+    /**
+     * How far a pane's frame extends past the element it frames.
+     *
+     * <p>Shared rather than duplicated: the candidate column sizes its well as its row block plus
+     * this, so a scene framed at exactly {@link #SCENE_HEIGHT} came out two pixels shorter than the
+     * column beside it. Both now add the same amount, and everything below them is offset by it.</p>
+     */
+    public static final int FRAME_EXTRA = 2;
+
+    /**
+     * The height every pane in the strip above the grid shares.
+     *
+     * <p>The scene and the candidate column are laid out side by side and must end on the same
+     * line; the column's well has always been its row block plus {@link #FRAME_EXTRA}, so the scene
+     * adopts the same figure instead of the other way round.</p>
+     */
+    public static final int FRAME_HEIGHT = SCENE_HEIGHT + FRAME_EXTRA;
+
     /** Distance between the scene and the grid. */
     public static final int GAP = 2;
+
+    /**
+     * Where the camera starts, in degrees.
+     *
+     * <p>LDLib2's own default is yaw -135, which looks in from behind a structure as these files
+     * are laid out — the first thing a player saw was the machine's back. Half a turn brings it
+     * round to the front, and the pitch matches the library's default so the view keeps the same
+     * slight downward angle.</p>
+     */
+    private static final float INITIAL_YAW = 45.0F;
+
+    private static final float INITIAL_PITCH = 25.0F;
 
     /** The material grid: three columns of standard 18px slots, like the recipe pages. */
     private static final int GRID_COLUMNS = 3;
@@ -75,12 +106,10 @@ public final class GTStructurePreview {
     /** Width the scroll view reserves for its bar, matching {@code GTChemicalReactionLayout}. */
     private static final int SCROLLBAR_WIDTH = 10;
 
-    /** Top edge of the grid, directly under the scene. */
-    public static final int GRID_Y = TITLE_HEIGHT + SCENE_HEIGHT + GAP;
+    /** Top edge of the grid, directly under the strip above it. */
+    public static final int GRID_Y = TITLE_HEIGHT + FRAME_HEIGHT + GAP;
 
-    public static final int HEIGHT = TITLE_HEIGHT + SCENE_HEIGHT + GAP + GRID_HEIGHT;
-
-    private final ResourceLocation structureId;
+    public static final int HEIGHT = TITLE_HEIGHT + FRAME_HEIGHT + GAP + GRID_HEIGHT;
 
     private final String titleKey;
 
@@ -93,6 +122,19 @@ public final class GTStructurePreview {
      * it finds straight into EMI's widget list.</p>
      */
     private final boolean withSlotGrid;
+
+    /** How many tier shapes this machine has; one means the page never offers a switch. */
+    private final int tierCount;
+
+    /** The tier whose shape is currently drawn. */
+    private int tier = 1;
+
+    /** Named independently of {@link #structureId} so a tier switch can re-target the page. */
+    private final ResourceLocation baseStructureId;
+
+    /** Called after a tier switch, so the page can re-read the materials. */
+    @Nullable
+    private java.util.function.IntConsumer tierListener;
 
     /** Resolved on first use, because the structure files load with the resource reload. */
     @Nullable
@@ -155,11 +197,124 @@ public final class GTStructurePreview {
      * @param structureId   the structure file to draw, e.g. {@code goldentweaks:chemical_reactor}
      * @param titleKey      a translation key naming the machine, shown above the scene
      * @param withSlotGrid  whether the page lays out its materials itself
+     * @param tierCount     how many tier shapes the machine has; pass 1 for a machine without tiers
      */
-    public GTStructurePreview(ResourceLocation structureId, String titleKey, boolean withSlotGrid) {
-        this.structureId = structureId;
+    public GTStructurePreview(ResourceLocation structureId, String titleKey, boolean withSlotGrid,
+                              int tierCount) {
+        this.baseStructureId = structureId;
         this.titleKey = titleKey;
         this.withSlotGrid = withSlotGrid;
+        this.tierCount = Math.max(1, tierCount);
+    }
+
+    /** A page for a machine that has only ever had one shape. */
+    public GTStructurePreview(ResourceLocation structureId, String titleKey, boolean withSlotGrid) {
+        this(structureId, titleKey, withSlotGrid, 1);
+    }
+
+    /** The structure file name for a tier, matching {@code GTMachineBlockEntity.structureId}. */
+    private static ResourceLocation structureFor(ResourceLocation base, int tier) {
+        // Tier one keeps the plain machine id; higher tiers append _t<tier>, so every existing
+        // structure file and save stays valid.
+        if (tier <= 1) {
+            return base;
+        }
+        return ResourceLocation.fromNamespaceAndPath(base.getNamespace(),
+                base.getPath() + "_t" + tier);
+    }
+
+    /** How many tiers this page can show. */
+    public int tierCount() {
+        return this.tierCount;
+    }
+
+    /** The tier whose shape is currently drawn. */
+    public int tier() {
+        return this.tier;
+    }
+
+    /** Registers what to do after a tier switch; the page uses it to re-read the materials. */
+    public void onTierChanged(java.util.function.IntConsumer listener) {
+        this.tierListener = listener;
+    }
+
+    /**
+     * Draws a different tier's shape.
+     *
+     * <p>The scene is retargeted rather than rebuilt: its renderer already owns a camera the player
+     * may have turned, and only the blocks change. The dummy world is cleared and refilled, then
+     * {@code setRenderedCore} swaps the drawn set — it removes the previous cells first, so blocks
+     * that only the old tier had do not linger.</p>
+     *
+     * @return whether the tier changed
+     */
+    public boolean setTier(int tier) {
+        int wanted = Math.max(1, Math.min(this.tierCount, tier));
+        if (wanted == this.tier) {
+            return false;
+        }
+        this.tier = wanted;
+        this.model = null;
+        this.modelResolved = false;
+        applyModelToScene();
+        if (this.tierListener != null) {
+            this.tierListener.accept(wanted);
+        }
+        return true;
+    }
+
+    /**
+     * Rebuilds the dummy world and the drawn set from the current model.
+     *
+     * <p>Used on the first build and after a tier switch. Both the world and the rendered core are
+     * replaced wholesale, because a tier's shape is not an edit of the previous one.</p>
+     */
+    private void applyModelToScene() {
+        if (this.scene == null) {
+            return;
+        }
+        GTStructureModel resolved = model();
+
+        if (this.world != null) {
+            this.world.clear();
+        }
+        List<BlockPos> core = fillWorld(resolved);
+        this.scene.setRenderedCore(core);
+        if (resolved != null) {
+            this.scene.setCenter(sceneCentre(resolved));
+        }
+        this.scene.needCompileCache();
+    }
+
+    /**
+     * Writes the model into the dummy world and returns the cells to draw.
+     *
+     * <p>The states are written as authored, connection bits included. The structure file carries
+     * a bar's four bits explicitly precisely so that a preview does not have to derive them: a
+     * dummy world is filled cell by cell and never runs a neighbour update, so anything left to
+     * derivation came out as a row of loose posts.</p>
+     */
+    private List<BlockPos> fillWorld(@Nullable GTStructureModel model) {
+        List<BlockPos> core = new ArrayList<>();
+        if (model == null || this.world == null) {
+            return core;
+        }
+        for (GTStructureModel.Cell cell : model.cells()) {
+            this.world.addBlock(cell.pos(), BlockInfo.fromBlockState(cell.state()));
+            core.add(cell.pos());
+        }
+        return core;
+    }
+
+    /** The middle of the occupied cells, in the scene's own coordinates. */
+    private static org.joml.Vector3f sceneCentre(GTStructureModel model) {
+        // The middle of the occupied cells, not of the coordinate span: a structure whose blocks
+        // start at 0 is centred at (n-1)/2, and using n/2 would push it off to one side. The +0.5
+        // lands on the centre of the middle block rather than its corner.
+        return new org.joml.Vector3f(
+                (model.width() - 1) / 2.0F + 0.5F,
+                (model.height() - 1) / 2.0F + 0.5F,
+                (model.depth() - 1) / 2.0F + 0.5F);
     }
 
     /**
@@ -172,7 +327,7 @@ public final class GTStructurePreview {
     @Nullable
     public GTStructureModel model() {
         if (!this.modelResolved) {
-            this.model = GTStructureModel.of(this.structureId);
+            this.model = GTStructureModel.of(structureFor(this.baseStructureId, this.tier));
             this.modelResolved = true;
         }
         return this.model;
@@ -237,11 +392,6 @@ public final class GTStructurePreview {
         GTStructureModel resolved = model();
         TrackedDummyWorld world = new TrackedDummyWorld();
         this.world = world;
-        if (resolved != null) {
-            for (GTStructureModel.Cell cell : resolved.cells()) {
-                world.addBlock(cell.pos(), BlockInfo.fromBlockState(cell.state()));
-            }
-        }
 
         Scene scene = new Scene()
                 .createScene(world)
@@ -252,27 +402,24 @@ public final class GTStructurePreview {
                 .setShowHoverBlockTips(true)
                 .useCacheBuffer();
 
-        // Only the structure's own cells are drawn; anything else in the dummy world stays hidden.
-        if (resolved != null) {
-            List<BlockPos> core = new ArrayList<>(resolved.cells().size());
-            for (GTStructureModel.Cell cell : resolved.cells()) {
-                core.add(cell.pos());
-            }
-            scene.setRenderedCore(core);
+        // Face the machine's front, not its back. LDLib2 starts at yaw -135, which looks in from
+        // behind the shape as the files are laid out — the controller's panel was the far side of
+        // the first thing a player saw. A half turn puts the camera in front of it, so the panel
+        // and the coiled top read immediately instead of needing a drag first.
+        scene.setCameraYawAndPitch(INITIAL_YAW, INITIAL_PITCH);
 
-            // The middle of the occupied cells, not of the coordinate span: a structure whose
-            // blocks start at 0 is centred at (n-1)/2, and using n/2 would push it off to one side.
-            // The +0.5 lands on the centre of the middle block rather than its corner.
-            scene.setCenter(new org.joml.Vector3f(
-                    (resolved.width() - 1) / 2.0F + 0.5F,
-                    (resolved.height() - 1) / 2.0F + 0.5F,
-                    (resolved.depth() - 1) / 2.0F + 0.5F));
+        // Only the structure's own cells are drawn; anything else in the dummy world stays hidden.
+        List<BlockPos> core = fillWorld(resolved);
+        if (resolved != null) {
+            scene.setRenderedCore(core);
+            scene.setCenter(sceneCentre(resolved));
         }
 
-        // Full width, fixed height: the grid sits underneath it rather than beside it.
+        // Full width, fixed height: the grid sits underneath it rather than beside it. The height
+        // is the shared pane height, so this box and the candidate column beside it end together.
         scene.layout(style -> style
                 .width(SCENE_WIDTH)
-                .height(SCENE_HEIGHT));
+                .height(FRAME_HEIGHT));
         this.scene = scene;
         if (this.selectionListener != null) {
             scene.setOnSelected(this.selectionListener);

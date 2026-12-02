@@ -3,10 +3,12 @@ package net.fodoth.skina.goldentweaks.content.multiblock.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fodoth.skina.goldentweaks.GoldenTweaks;
 import net.fodoth.skina.goldentweaks.content.multiblock.basic_chemical_plant.GTChemicalReactorOrientation;
+import net.fodoth.skina.goldentweaks.content.multiblock.common.GTMachineBlockEntity;
 import net.fodoth.skina.goldentweaks.content.multiblock.common.GTMultiblockBuilder;
 import net.fodoth.skina.goldentweaks.content.multiblock.common.GTMultiblockPattern;
 import net.fodoth.skina.goldentweaks.compat.mioicif.GTMioIcifStructures;
 import net.fodoth.skina.goldentweaks.content.multiblock.common.GTMultiblockBlocks;
+import net.fodoth.skina.goldentweaks.network.packet.C2SMachineStructureTierPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -28,6 +30,7 @@ import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Client half of the projector: toggling the projection and drawing it.
@@ -72,7 +75,19 @@ public final class GTMultiblockProjectionClient {
         }
 
         if (event.getLevel().isClientSide) {
-            GTMultiblockProjection.toggle(event.getPos());
+            // How many projectors are held picks the tier: one means the base shape, more means the
+            // top one. Read here rather than in the projection so the choice is made once, when the
+            // player asks to see the outline.
+            int count = event.getItemStack().getCount();
+            int tier = GTMachineBlockEntity.tierForProjectorCount(count);
+            if (!GTMachineBlockEntity.hasTier(tier)) {
+                tier = GTMachineBlockEntity.DEFAULT_STRUCTURE_TIER;
+            }
+            GTMultiblockProjection.toggle(event.getPos(), tier);
+            // The server owns the shape match and the build, so it needs the same choice. Sent on
+            // every toggle rather than only when showing: the request is cheap and idempotent, and
+            // a stale server-side tier would build the wrong shape.
+            PacketDistributor.sendToServer(new C2SMachineStructureTierPacket(event.getPos(), tier));
         }
 
         // The projector consumes the click: a plain right click would otherwise open the GUI.
@@ -122,14 +137,23 @@ public final class GTMultiblockProjectionClient {
             }
         }
 
-        ResourceLocation structureId = GTMultiblockBlocks.structureForHost(hostState);
         GTMultiblockBlocks.HostOrientation orientation = GTMultiblockBlocks.hostOrientation(hostState);
-        if (structureId == null || orientation == null || orientation.formed()) {
+        ResourceLocation baseStructure = GTMultiblockBlocks.structureForHost(hostState);
+        if (baseStructure == null || orientation == null || orientation.formed()) {
             GTMultiblockProjection.clear();
             return;
         }
 
-        GTMultiblockPattern layout = GTProjectionStructures.INSTANCE.layout(structureId);
+        // The tier is chosen by how many projectors were held when the outline was opened, so it
+        // lives on the projection; the blockstate says nothing about it. A machine with no shape
+        // authored for that tier falls back to its base shape rather than drawing nothing.
+        ResourceLocation tierStructure = ResourceLocation.fromNamespaceAndPath(
+                GoldenTweaks.MODID,
+                GTMachineBlockEntity.structureId(GTMultiblockProjection.tier()));
+        GTMultiblockPattern layout = GTProjectionStructures.INSTANCE.layout(tierStructure);
+        if (layout == null) {
+            layout = GTProjectionStructures.INSTANCE.layout(baseStructure);
+        }
         if (layout == null) {
             return;
         }

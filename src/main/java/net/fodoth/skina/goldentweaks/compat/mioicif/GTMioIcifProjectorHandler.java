@@ -82,7 +82,8 @@ public final class GTMioIcifProjectorHandler {
         }
 
         if (result.incomplete() && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.connection.send(new S2CShowMultiblockProjectionPacket(pos));
+            // SI controllers have no tiers of ours; one is the neutral value the client falls back on.
+            serverPlayer.connection.send(new S2CShowMultiblockProjectionPacket(pos, 1));
         }
     }
 }
