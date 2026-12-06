@@ -1,4 +1,10 @@
 {
+  "entity.minecraft.villager.mio_icif.future_trader": "期货商人",
+  "item.goldentweaks.future_trader_spawn_egg.lv1": "期货商人（新手）",
+  "item.goldentweaks.future_trader_spawn_egg.lv2": "期货商人（学徒）",
+  "item.goldentweaks.future_trader_spawn_egg.lv3": "期货商人（老手）",
+  "item.goldentweaks.future_trader_spawn_egg.lv4": "期货商人（专家）",
+  "item.goldentweaks.future_trader_spawn_egg.lv5": "期货商人（大师）",
   "item.goldentweaks.golden_dandelion": "金蒲公英",
   "message.goldentweaks.golden_dandelion.frozen": "该幼年生物已停止生长",
   "message.goldentweaks.golden_dandelion.unfrozen": "该幼年生物恢复生长",

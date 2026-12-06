@@ -13,6 +13,7 @@ import net.fodoth.skina.goldentweaks.compat.academy.network.GTMediaUnloadPacket;
 import net.fodoth.skina.goldentweaks.compat.appflux.AppliedFluxCompat;
 import net.fodoth.skina.goldentweaks.compat.maidsoulcore.MaidLogSuppressor;
 import net.fodoth.skina.goldentweaks.compat.mekanism.GTMekanismChemicals;
+import net.fodoth.skina.goldentweaks.compat.mioicif.GTFutureTraderTrades;
 import net.fodoth.skina.goldentweaks.compat.mioicif.GTMioIcifCreativeTab;
 import net.fodoth.skina.goldentweaks.compat.mioicif.GTMioIcifDieselGeneratorCompat;
 import net.fodoth.skina.goldentweaks.compat.create.GTCreateItems;
@@ -234,6 +235,9 @@ public class GoldenTweaks {
             modEventBus.addListener(GTMioIcifDieselGeneratorCompat::registerCapabilities);
             // 模式存储机既没有配方也不在创造栏里，这里补进它的 icif_tab（配方见 data/goldentweaks/recipe/mio_icif）
             modEventBus.addListener(GTMioIcifCreativeTab::addPatternStorage);
+            // 期货商人原本只卖线圈橡胶那类早期材料，这里整表换成与期货主题相符的商品。
+            // 挂在 commonSetup 而不是这里，是为了排在 SI 自己的监听器之后（见 GTFutureTraderTrades）
+            modEventBus.addListener(GTFutureTraderTrades::onCommonSetup);
         }
 
         if (ModList.get().isLoaded("ftbchunks")) {

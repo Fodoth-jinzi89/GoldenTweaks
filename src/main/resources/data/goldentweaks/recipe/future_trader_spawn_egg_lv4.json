@@ -1,0 +1,39 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:villager_spawn_egg"
+    },
+    {
+      "item": "mio_icif:producer/block_future_elc"
+    },
+    {
+      "item": "mio_icif:normal/item_advcircuit"
+    },
+    {
+      "item": "mio_icif:normal/item_advcircuit"
+    },
+    {
+      "item": "mio_icif:normal/item_advcircuit"
+    },
+    {
+      "item": "mio_icif:normal/item_advcircuit"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecraft:villager_spawn_egg",
+    "components": {
+      "minecraft:item_name": "{\"translate\":\"item.goldentweaks.future_trader_spawn_egg.lv4\",\"fallback\":\"Futures Trader (Expert)\"}",
+      "minecraft:entity_data": {
+        "id": "minecraft:villager",
+        "VillagerData": {
+          "type": "minecraft:plains",
+          "profession": "mio_icif:future_trader",
+          "level": 4
+        },
+        "Xp": 150
+      }
+    }
+  }
+}

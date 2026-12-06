@@ -1,4 +1,10 @@
 {
+  "entity.minecraft.villager.mio_icif.future_trader": "Futures Trader",
+  "item.goldentweaks.future_trader_spawn_egg.lv1": "Futures Trader (Novice)",
+  "item.goldentweaks.future_trader_spawn_egg.lv2": "Futures Trader (Apprentice)",
+  "item.goldentweaks.future_trader_spawn_egg.lv3": "Futures Trader (Journeyman)",
+  "item.goldentweaks.future_trader_spawn_egg.lv4": "Futures Trader (Expert)",
+  "item.goldentweaks.future_trader_spawn_egg.lv5": "Futures Trader (Master)",
   "item.goldentweaks.golden_dandelion": "Golden Dandelion",
   "message.goldentweaks.golden_dandelion.frozen": "This baby will no longer grow up",
   "message.goldentweaks.golden_dandelion.unfrozen": "This baby will grow again",
