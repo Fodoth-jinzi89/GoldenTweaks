@@ -75,6 +75,26 @@ DERIVED_PROPERTIES = {
 # 栏杆的四面连接位，键是方向，需要跟着结构一起旋转
 BAR_CONNECTION_KEYS = ("north", "south", "east", "west")
 
+# 一比一替换的方块：schematic 里是左边的，结构文件里写成右边的。
+#
+# 铜锅炉在四个角落各一个，占满了那一格，看起来太重；换成涂蜡切制铜块之后整层读起来是
+# 一条铜带，和旁边的地板、格栅更连贯。锅炉本身没有功能性，只是装饰，所以换掉不影响成型。
+# 写成 (原方块, 新方块) -> 状态文本生成函数，状态由新方块自己决定。
+BLOCK_SUBSTITUTIONS = {
+    "dndecor:copper_boiler": "minecraft:waxed_cut_copper",
+}
+
+
+def substituted(name, props):
+    """应用 {@link BLOCK_SUBSTITUTIONS}，返回该格实际要写的方块与属性。
+
+    替换后的方块不继承原方块的属性——锅炉的 axis/size 描述的是锅炉——所以换过去时属性清空，
+    只保留新方块自己的默认状态。
+    """
+    if name in BLOCK_SUBSTITUTIONS:
+        return BLOCK_SUBSTITUTIONS[name], {}
+    return name, props
+
 
 def file_state(name, props):
     """把 schematic 的 blockstate 换算成结构文件的 state 文本。
@@ -171,7 +191,10 @@ def main():
                     else:
                         raise SystemExit(f"核心内出现未预期的方块 {name} at ({x},{y},{z})")
                 else:
-                    row += symbol_for(name, file_state(name, props))
+                    # 装饰的替换发生在这里而不是读取 palette 时：核心里的符号是写死的，
+                    # 万一将来核心也用到被替换的方块，那应该是一处显眼的错误而不是静默换掉。
+                    placed_name, placed_props = substituted(name, props)
+                    row += symbol_for(placed_name, file_state(placed_name, placed_props))
             layer.append(row)
         layers.append(layer)
 
