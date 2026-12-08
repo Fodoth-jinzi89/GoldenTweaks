@@ -2,6 +2,8 @@
   "parent": "goldentweaks:block/multiblock/gt_port_base",
   "textures": {
     "icon": "avaritia_more_items:block/multiblock_port/input/energy",
-    "ring": "goldentweaks:block/multiblock/port/level/max"
+    "ring": "goldentweaks:block/multiblock/port/level/max",
+    "shell": "goldentweaks:block/shell_max",
+    "particle": "goldentweaks:block/shell_max"
   }
 }

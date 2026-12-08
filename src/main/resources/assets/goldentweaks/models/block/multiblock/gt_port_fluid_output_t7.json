@@ -2,6 +2,8 @@
   "parent": "goldentweaks:block/multiblock/gt_port_base",
   "textures": {
     "icon": "avaritia_more_items:block/multiblock_port/input/fluid",
-    "ring": "goldentweaks:block/multiblock/port/level/output"
+    "ring": "goldentweaks:block/multiblock/port/level/output",
+    "shell": "goldentweaks:block/shell_luv",
+    "particle": "goldentweaks:block/shell_luv"
   }
 }

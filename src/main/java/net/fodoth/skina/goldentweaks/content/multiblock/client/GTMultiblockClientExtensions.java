@@ -35,13 +35,11 @@ public final class GTMultiblockClientExtensions {
      *
      * <p>MAX answers white because its ring is an animated texture that already carries its own
      * colour: a tint would both darken it and freeze one moment of the spectrum into the mesh,
-     * which is built once and then reused.</p>
+     * which is built once and then reused. {@code fixedColour} is exactly that flat white, so this
+     * no longer needs to name the tier to say so.</p>
      */
     private static int tintOf(GTPortTier tier) {
-        if (tier == GTPortTier.MAX) {
-            return 0xFFFFFFFF;
-        }
-        return 0xFF000000 | tier.colour();
+        return 0xFF000000 | tier.colours().fixedColour();
     }
 
     @SubscribeEvent

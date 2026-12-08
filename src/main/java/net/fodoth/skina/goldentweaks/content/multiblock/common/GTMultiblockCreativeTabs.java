@@ -31,6 +31,10 @@ public final class GTMultiblockCreativeTabs {
                         output.accept(GTMultiblockBlocks.SHELL_PE_ITEM.get());
                         output.accept(GTMultiblockBlocks.SHELL_PP_ITEM.get());
                         output.accept(GTMultiblockBlocks.SHELL_ALUMINUM_ITEM.get());
+                        // The ladder, cheapest first. Ordered by the map's insertion, which is the
+                        // enum's own order, so the tab reads top to bottom like a tier list.
+                        GTMultiblockBlocks.TIERED_SHELL_ITEMS.values()
+                                .forEach(item -> output.accept(item.get()));
                         output.accept(GTMultiblockBlocks.COIL_COPPER_ITEM.get());
                         // The host is registered by whichever path is active, so it is resolved by
                         // name instead of through a field that only one of the two paths holds.
@@ -42,6 +46,9 @@ public final class GTMultiblockCreativeTabs {
                                 .flatMap(items -> items.values().stream())
                                 .flatMap(tiers -> tiers.values().stream())
                                 .forEach(item -> output.accept(item.get()));
+                        // The picker's stand-ins are deliberately absent: they exist only so the
+                        // structure page can name a family with an icon, and handing a player one
+                        // would be handing them a part that does nothing.
                         output.accept(GTMultiblockBlocks.CONTROL_CIRCUIT_BASE.get());
                         output.accept(GTMultiblockBlocks.CONTROL_CIRCUIT_OVERCLOCK_4_2.get());
                         output.accept(GTMultiblockBlocks.CONTROL_CIRCUIT_PARALLEL_1.get());

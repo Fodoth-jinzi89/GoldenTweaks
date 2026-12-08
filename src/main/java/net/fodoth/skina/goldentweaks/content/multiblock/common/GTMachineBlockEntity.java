@@ -170,6 +170,8 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
     private List<GTReactionStack> pendingRolledInputs;
     @Nullable
     private List<GTReactionStack> pendingRolledOutputs;
+    /** Whether the saved roll was settled by expectation, parked alongside it. */
+    private boolean pendingRolledByExpectation;
     /** The group the parked craft belonged to; unlimited when the save did not name one. */
     @Nullable
     private Integer pendingChannel;
@@ -226,6 +228,16 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
     @Nullable
     private List<GTReactionStack> rolledOutputs;
 
+    /**
+     * Whether this run's roll was settled at its expectation rather than drawn.
+     *
+     * <p>A settled roll already has the copies folded into its amounts, so the run must not scale
+     * them again — {@link #copiesOf} answers one while this is set. Kept as a flag rather than
+     * inferred from the amounts, because the two modes produce indistinguishable lists and a resumed
+     * craft has to know which one it was.</p>
+     */
+    private boolean rolledByExpectation;
+
     private static final String TAG_CUSTOM_NAME = "CustomName";
     private static final String TAG_CONTROLLER = "Controller";
     private static final String TAG_LOCK_RECIPE = "LockRecipe";
@@ -244,6 +256,8 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
     /** The roll that decided this craft's inputs and outputs, so a reload does not re-roll them. */
     private static final String TAG_ROLLED_INPUTS = "RolledInputs";
     private static final String TAG_ROLLED_OUTPUTS = "RolledOutputs";
+    /** Whether the saved roll was settled by expectation, and so already holds the copies. */
+    private static final String TAG_ROLLED_BY_EXPECTATION = "RolledByExpectation";
     /** The group the craft was matched against, so it keeps drawing from and delivering to it. */
     private static final String TAG_ACTIVE_CHANNEL = "ActiveChannel";
     private static final String TAG_ACTIVE_MODE = "ActiveMode";
@@ -1842,6 +1856,7 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         // no saved roll either, so both stay null and the run behaves as an unconditioned one.
         this.rolledInputs = this.pendingRolledInputs;
         this.rolledOutputs = this.pendingRolledOutputs;
+        this.rolledByExpectation = this.pendingRolledByExpectation;
         this.pendingRolledInputs = null;
         this.pendingRolledOutputs = null;
         this.runCost = BigInteger.valueOf(resumed.energyPerTick())
@@ -2175,20 +2190,42 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
      * ten consumes ten copies' worth of an entry or none of it, which is what keeps a rare output
      * rare under batching instead of turning it into a near certainty.</p>
      *
+     * <p>Past {@link GTReactionRoll#EXACT_ROLL_LIMIT} copies that stops being a sensible bargain: a
+     * handful of rare entries would either all arrive or all vanish on one coin flip, and the run's
+     * quantity is large enough that the player is reading the total, not the outcome. Such a run is
+     * settled at the expected quantity instead, which keeps the average and drops the noise. Those
+     * amounts already include the copies, so {@link #rolledByExpectation} is set and
+     * {@link #copiesOf} stops scaling them.</p>
+     *
      * <p>Only our own reaction carries chances, so anything else clears the fields and behaves as it
      * always did.</p>
      */
     private void rollChances(MatchedMultiblockRecipe recipe) {
+        // Cleared first: this decides whether the run is settled, so a flag left over from the
+        // previous craft must not be what answers it.
+        this.rolledByExpectation = false;
         if (!(recipe.recipe() instanceof GTChemicalReactionRecipe reaction)) {
             this.rolledInputs = null;
             this.rolledOutputs = null;
             return;
         }
+        int copies = copiesOf(recipe);
         RandomSource random = this.level == null
                 ? RandomSource.create()
                 : this.level.getRandom();
+        if (copies > GTReactionRoll.EXACT_ROLL_LIMIT) {
+            // The whole part of each expectation is certain and only the leftover fraction is drawn,
+            // so a product whose expectation is under one unit still arrives now and then rather
+            // than never.
+            this.rolledInputs = GTReactionRoll.settledInputs(reaction.inputs(), copies, random);
+            this.rolledOutputs = GTReactionRoll.settledOutputs(reaction.outputs(), copies, random);
+            this.rolledByExpectation = true;
+            return;
+        }
+
         this.rolledInputs = GTReactionRoll.consumed(reaction.inputs(), random);
         this.rolledOutputs = GTReactionRoll.produced(reaction.outputs(), random);
+        this.rolledByExpectation = false;
     }
 
     /** The inputs a run actually takes; the whole authored list when nothing was rolled away. */
@@ -2270,7 +2307,7 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         }
 
         int[] plan = GTReactionMatcher.plan(consumedItemInputs(recipe),
-                Math.max(1, this.runCopies), pool);
+                copiesOf(recipe), pool);
         if (plan == null) {
             return false;
         }
@@ -3132,6 +3169,12 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
      * looking at a record matched before this craft started: guessing high would over-deliver.</p>
      */
     private int copiesOf(MatchedMultiblockRecipe matched) {
+        // A settled roll already folded the copies into its amounts. Answering one keeps the four
+        // places that scale by this — the preview, the consumption, the space check and the
+        // delivery — from multiplying a figure that is no longer per-copy.
+        if (this.rolledByExpectation) {
+            return 1;
+        }
         if (this.runCopies > 1) {
             return this.runCopies;
         }
@@ -3484,10 +3527,15 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         }
         for (BlockPos pos : this.restyledPorts) {
             BlockState portState = this.level.getBlockState(pos);
-            if (portState.getBlock() instanceof GTPortBlock
-                    && portState.hasProperty(GTPortBlock.CASING)
-                    && portState.getValue(GTPortBlock.CASING) != 0) {
-                this.level.setBlock(pos, portState.setValue(GTPortBlock.CASING, 0),
+            if (!(portState.getBlock() instanceof GTPortBlock port)
+                    || !portState.hasProperty(GTPortBlock.CASING)) {
+                continue;
+            }
+            // Back to the shell of the port's own tier, not to the generic plate: an unformed hatch
+            // is meant to read as the voltage it is, the same way a freshly placed one does.
+            int resting = GTMultiblockBlocks.tierShellIndex(port.portTier().colours());
+            if (portState.getValue(GTPortBlock.CASING) != resting) {
+                this.level.setBlock(pos, portState.setValue(GTPortBlock.CASING, resting),
                         Block.UPDATE_ALL);
             }
         }
@@ -4494,6 +4542,7 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
         // only known then, and a craft saved before chances existed has no roll to read.
         this.pendingRolledInputs = GTReactionRoll.read(tag, TAG_ROLLED_INPUTS);
         this.pendingRolledOutputs = GTReactionRoll.read(tag, TAG_ROLLED_OUTPUTS);
+        this.pendingRolledByExpectation = tag.getBoolean(TAG_ROLLED_BY_EXPECTATION);
         this.pendingChannel = tag.contains(TAG_ACTIVE_CHANNEL) ? tag.getInt(TAG_ACTIVE_CHANNEL) : null;
         this.pendingMode = tag.contains(TAG_ACTIVE_MODE) ? tag.getInt(TAG_ACTIVE_MODE) : null;
         // Set unconditionally and never read back from the tag: waiting is what a load does, not
@@ -4536,6 +4585,9 @@ public class GTMachineBlockEntity extends AbstractMultiblockTile implements Name
                 // authored outputs rather than the ones this craft actually rolled.
                 GTReactionRoll.write(tag, TAG_ROLLED_INPUTS, this.rolledInputs);
                 GTReactionRoll.write(tag, TAG_ROLLED_OUTPUTS, this.rolledOutputs);
+                // Whether those amounts already contain the copies. Without it a resumed craft would
+                // scale a settled roll again and hand over the copies twice over.
+                tag.putBoolean(TAG_ROLLED_BY_EXPECTATION, this.rolledByExpectation);
                 // The ports the run is pinned to. Restoring the recipe without them would let a
                 // resumed craft draw from a different group than the one it took its inputs from.
                 if (this.activeChannel != null) {

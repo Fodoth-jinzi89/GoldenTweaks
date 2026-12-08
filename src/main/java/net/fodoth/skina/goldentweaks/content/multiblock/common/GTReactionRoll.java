@@ -24,8 +24,24 @@ import java.util.Optional;
  * or produces ten times the entry's amount, or nothing at all. Rolling per copy instead would turn a
  * {@code 1%} output into "practically one in ten" at a batch of ten, which is the opposite of what a
  * rare drop should feel like.</p>
+ *
+ * <p><b>Very large runs are settled by expectation instead.</b> Past {@link #EXACT_ROLL_LIMIT}
+ * copies, one shared coin flip has a visible cost: a {@code 1%} drop either arrives a hundred times
+ * over or does not arrive at all, and which of the two is pure luck. At that size the per-entry
+ * amount is what the player is really watching, so the run is settled at the expected quantity
+ * instead — the whole units for certain, the leftover fraction on a draw, so the average holds and
+ * nothing becomes unreachable. See {@link #settledInputs} and {@link #settledOutputs}.</p>
  */
 public final class GTReactionRoll {
+
+    /**
+     * Above this many copies a run is settled by expectation rather than by one draw.
+     *
+     * <p>Chosen so the two behaviours do not fight: below it the granularity of one shared roll is
+     * still meaningful (a batch of 64 keeping or losing a rare drop is a decision), above it the
+     * quantity dwarfs the coin flip and the player would only see the noise.</p>
+     */
+    public static final int EXACT_ROLL_LIMIT = 100;
 
     private GTReactionRoll() {
     }
@@ -65,6 +81,92 @@ public final class GTReactionRoll {
             }
         }
         return kept;
+    }
+
+    /**
+     * The inputs a large run consumes, settled at the expected quantity.
+     *
+     * <p>Round-trip accounting: the whole units of {@code amount × chance × copies} are always
+     * taken, and the leftover fraction is taken on a draw. An ingredient that participates a
+     * hundredth of the time therefore still costs something most runs instead of being free until a
+     * single unlucky one charges for a whole unit.</p>
+     *
+     * <p>The returned amounts already include the copies, because settling has to happen on the
+     * whole product — deciding a single copy's fraction first and then multiplying would be off by
+     * the number of copies. Callers must therefore not scale the result again;
+     * {@code GTMachineBlockEntity} records that in {@code rolledByExpectation}.</p>
+     *
+     * @return the entries to consume, or {@code null} when every entry settles to nothing
+     */
+    @Nullable
+    public static List<GTReactionStack> settledInputs(List<GTReactionStack> inputs, int copies,
+                                                      RandomSource random) {
+        List<GTReactionStack> kept = new ArrayList<>(inputs.size());
+        for (GTReactionStack entry : inputs) {
+            long amount = settledAmount(entry.amount(), entry.chance(), copies, random);
+            if (amount > 0) {
+                kept.add(withAmount(entry, amount));
+            }
+        }
+        return kept.isEmpty() ? null : kept;
+    }
+
+    /**
+     * The outputs a large run produces, settled at the expected quantity.
+     *
+     * <p>The whole units of {@code amount × chance × copies} always come out, and the leftover
+     * fraction comes out on a draw. That is what keeps a rare product reachable: an expectation of
+     * {@code 0.3} per run yields nothing most runs and one unit about three times in ten, so a
+     * player who keeps the machine running is paid the rate the recipe advertises. Rounding the
+     * fraction away instead would make such a product impossible no matter how long the machine
+     * ran, which is not what a low chance means.</p>
+     */
+    public static List<GTReactionStack> settledOutputs(List<GTReactionStack> outputs, int copies,
+                                                       RandomSource random) {
+        List<GTReactionStack> kept = new ArrayList<>(outputs.size());
+        for (GTReactionStack entry : outputs) {
+            long amount = settledAmount(entry.amount(), entry.chance(), copies, random);
+            if (amount > 0) {
+                kept.add(withAmount(entry, amount));
+            }
+        }
+        return kept;
+    }
+
+    /**
+     * One entry's quantity across a large run: the whole part for certain, the fraction on a draw.
+     *
+     * <p>Computed as a single product before it is split, so a long run does not accumulate the
+     * error of rounding each copy separately. A probability of one takes the plain product; a
+     * probability of zero takes nothing, which is what keeps a {@code 0} chance entry acting as a
+     * catalyst rather than a free ingredient.</p>
+     *
+     * <p>This is deliberately not a stateful carry: the draw is made per run, so the average is
+     * right over any number of runs and nothing has to be saved with the machine. A carry held
+     * across runs would have to be keyed by recipe and entry, survive reloads, and be pruned when a
+     * recipe changes — a great deal of state for a figure the draw already reproduces.</p>
+     */
+    private static long settledAmount(long amount, double chance, int copies, RandomSource random) {
+        if (chance <= 0.0D) {
+            return 0L;
+        }
+        if (chance >= 1.0D) {
+            return amount * copies;
+        }
+        double expected = (double) amount * chance * copies;
+        long whole = (long) Math.floor(expected);
+        double fraction = expected - whole;
+        // The fraction is what the run is owed but cannot pay in whole units, so it is paid by
+        // chance. Skipping this is exactly the bug that made a sub-unit expectation unreachable.
+        if (fraction > 0.0D && random.nextDouble() < fraction) {
+            whole++;
+        }
+        return whole;
+    }
+
+    /** The same entry with a different amount, keeping its kind, id, tag and chance. */
+    private static GTReactionStack withAmount(GTReactionStack entry, long amount) {
+        return new GTReactionStack(entry.kind(), entry.id(), amount, entry.tag(), entry.chance());
     }
 
     /**

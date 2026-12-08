@@ -82,6 +82,46 @@ public final class GTStructureEmiRecipe extends ModularUIEMIRecipe {
     @Nullable
     private GTStructureTierSlider tierSlider;
 
+    /**
+     * Claims mouse input that lands on the picker, before the scene is offered it.
+     *
+     * <p>Registered with the scene's {@code ModularUI}. It is offered the event ahead of everything
+     * else, which is what the picker needs: its second level is drawn over the scene, and the scene
+     * still has an element underneath that would answer the same click and make LDLib2 cancel.</p>
+     */
+    private final ModularUI.InputInterceptor pickerInput =
+            new ModularUI.InputInterceptor() {
+                @Override
+                public boolean mouseClicked(double mouseX, double mouseY, int button) {
+                    return claim((int) mouseX, (int) mouseY, button);
+                }
+
+                @Override
+                public boolean mouseScrolled(double mouseX, double mouseY,
+                                             double horizontal, double vertical) {
+                    return GTStructureEmiRecipe.this.candidates
+                            .mouseScrolled(mouseX, mouseY, vertical);
+                }
+            };
+
+    /**
+     * Offers a click to the picker, and collapses it when the click lands elsewhere.
+     *
+     * <p>A click the picker does not claim is not consumed: the scene still has to rotate, and a cell
+     * still has to be selectable.</p>
+     */
+    private boolean claim(int localX, int localY, int button) {
+        if (this.candidates.handleClick(localX, localY, button)) {
+            return true;
+        }
+        if (this.candidates.contains(localX, localY)) {
+            // On the well's padding rather than an entry: still not the scene's.
+            return true;
+        }
+        this.candidates.collapse();
+        return false;
+    }
+
     /** Breathing room either side of the slider, and between it and the grid's scrollbar. */
     private static final int GAP_AFTER_GRID = 4;
 
@@ -201,6 +241,15 @@ public final class GTStructureEmiRecipe extends ModularUIEMIRecipe {
         // Clicking an entry swaps that cell, then the grid re-reads the tally.
         this.candidates.onPick(block -> this.swap(block));
 
+        // The picker draws over the scene, so the scene has to be told where its input stops — and
+        // it has to be told in a way that works before LDLib2's own cancel, which an exclusion
+        // rectangle alone did not: that hook cancels as soon as the scene under the overlay reports
+        // handling the click, and both hooks sit at the same injection point. An interceptor is
+        // offered first, outright, so the picker is reached no matter how the two are ordered.
+        this.page.ui().addInputInterceptor(this.pickerInput);
+        this.candidates.onLayoutChanged(this::syncInputExclusions);
+        this.syncInputExclusions();
+
         // Collects the slots the UI's own ItemSlots register during the dispatch below.
         EMIRecipeWidgetHandler handler = new EMIRecipeWidgetHandler(uiWidget::getLocalToWorld);
         UIEvent event = UIEvent.create(EMIUIEvents.RECIPE_WIDGET);
@@ -241,6 +290,32 @@ public final class GTStructureEmiRecipe extends ModularUIEMIRecipe {
 
         // Last, so it paints under the grid and the column's slots.
         widgets.add(uiWidget);
+
+        // After the scene, deliberately: the picker's second level is the one thing meant to cover
+        // the scene, and EMI paints in insertion order.
+        this.candidates.attachSecondLevel(widgets);
+    }
+
+    /**
+     * Tells the scene's ModularUI which parts of the page are not its business.
+     *
+     * <p>The picker draws its second level over the scene, and those widgets belong to EMI rather
+     * than to the UI. The scene therefore still has the element under the pointer and would answer
+     * hover, and LDLib2 cancels the whole event the moment it reports a handler — so the click never
+     * reaches EMI's own widget list. Declaring the covered rectangles is what makes the scene decline
+     * first.</p>
+     *
+     * <p>Re-declared from scratch every time: the set moves whenever a level opens or closes, and
+     * accumulating stale rectangles would carve holes out of the scene that no longer mean
+     * anything.</p>
+     */
+    private void syncInputExclusions() {
+        var ui = this.page.ui();
+        ui.clearInputExclusions();
+        var areas = this.candidates.inputExclusions();
+        for (var area : areas) {
+            ui.addInputExclusion(area);
+        }
     }
 
     /**

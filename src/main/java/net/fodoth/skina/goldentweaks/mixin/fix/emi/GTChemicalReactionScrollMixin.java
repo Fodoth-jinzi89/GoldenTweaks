@@ -17,18 +17,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.List;
 
 /**
- * Delivers the wheel and drag to the reaction page's own paged grids.
+ * Delivers the wheel, drag and click to this mod's own structure-page controls.
  *
  * <p>EMI only forwards {@code mouseClicked} and {@code keyPressed} to recipe widgets — its
  * {@code Widget} base class has no scroll or drag hooks at all — so a widget that pages its own
  * contents can never see either event. {@code RecipeScreen.mouseScrolled} would otherwise turn the
  * wheel into "next recipe", which is exactly wrong while the pointer is over a paged grid.</p>
  *
+ * <p><b>Why this mixin is applied first.</b> LDLib2 also injects these four methods at {@code HEAD}:
+ * it hands the event to the scene's {@code ModularUI} and cancels the call if that reports handling
+ * it. It steps aside for areas the UI has declared off-limits, but a declaration only exists while
+ * the picker is open — once the click is consumed before this mixin runs, the picker never gets the
+ * chance to open again. Lower priority is applied first, so this one sees the event regardless of
+ * what the scene would have done with it.</p>
+ *
  * <p>The hit test is done in the widget group's own coordinates, because widget rectangles are
  * relative to the group that owns them, while the screen reports absolute mouse positions. This
  * mirrors what {@code TmrvRecipeScreenScrollMixin} already does for the JEI-aspect source page.</p>
  */
-@Mixin(value = RecipeScreen.class, remap = false)
+@Mixin(value = RecipeScreen.class, remap = false, priority = 500)
 public abstract class GTChemicalReactionScrollMixin {
 
     /** Fractional wheel movement is accumulated; only whole pages are applied. */
@@ -72,7 +79,13 @@ public abstract class GTChemicalReactionScrollMixin {
         return null;
     }
 
-    /** The structure page's candidate column under the pointer, if any. */
+    /**
+     * The structure page's candidate column under the pointer, if any.
+     *
+     * <p>Asks the column whether the point is in <em>either</em> of its levels rather than testing the
+     * first level's bounds here: the second level is drawn over the scene, well outside the first
+     * level's rectangle, and the mixin must not have to know how the picker lays itself out.</p>
+     */
     @Unique
     private static GTStructureCandidateColumn gt$columnAt(WidgetGroup group, double mouseX, double mouseY) {
         for (Widget widget : group.widgets) {
@@ -82,11 +95,39 @@ public abstract class GTChemicalReactionScrollMixin {
             GTStructureCandidateColumn column = holder.column();
             double[] local = gt$toWidgetSpace(group, mouseX, mouseY,
                     GTStructurePreview.WIDTH, GTStructurePreview.HEIGHT);
-            if (column.getBounds().contains((int) local[0], (int) local[1])) {
+            if (column.contains((int) local[0], (int) local[1])) {
                 return column;
             }
         }
         return null;
+    }
+
+    /**
+     * The picker on this page, whether or not the pointer is over it.
+     *
+     * <p>Used by the click handler, which has to reach the picker in order to collapse it even when
+     * the click landed well away from both of its rectangles.</p>
+     */
+    @Unique
+    private static GTStructureCandidateColumn gt$anyColumn(WidgetGroup group) {
+        for (Widget widget : group.widgets) {
+            if (widget instanceof GTStructureCandidateColumn.Holder holder) {
+                return holder.column();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Converts a screen point into a widget group's own coordinates.
+     *
+     * <p>Plain subtraction, not the scaled divide used for the wheel: a click is delivered in the
+     * same space the widgets are laid out in, and dividing by the group's on-screen ratio put the
+     * hit test off by a factor whenever EMI drew the page at less than its logical size.</p>
+     */
+    @Unique
+    private static int[] gt$clickSpace(WidgetGroup group, double mouseX, double mouseY) {
+        return new int[]{(int) (mouseX - group.x()), (int) (mouseY - group.y())};
     }
 
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
@@ -153,6 +194,45 @@ public abstract class GTChemicalReactionScrollMixin {
                 cir.setReturnValue(true);
                 return;
             }
+        }
+    }
+
+    /**
+     * Lets the picker take a click before EMI or the scene sees it, and dismisses it otherwise.
+     *
+     * <p><b>This is the fallback path.</b> The picker normally claims its own clicks through the
+     * scene's {@code ModularUI} input interceptor, which LDLib2 offers before its own cancel. This
+     * hook is kept as well because a click can arrive while the page is between reloads and the
+     * interceptor list has been rebuilt; when the interceptor already handled the event the picker
+     * reports nothing left to do and this is a no-op.</p>
+     *
+     * <p>A click the picker does not consume collapses it, without cancelling: a click on the scene
+     * must still rotate it, and a click on a cell must still select it.</p>
+     */
+    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+    private void gt$clickPickerOrCollapse(double mouseX, double mouseY, int button,
+                                          CallbackInfoReturnable<Boolean> cir) {
+        if (this.currentPage == null) {
+            return;
+        }
+        for (WidgetGroup group : this.currentPage) {
+            GTStructureCandidateColumn column = gt$anyColumn(group);
+            if (column == null) {
+                continue;
+            }
+            int[] local = gt$clickSpace(group, mouseX, mouseY);
+
+            if (column.handleClick(local[0], local[1], button)) {
+                // Consumed by the picker: the scene must not also treat this as a drag.
+                cir.setReturnValue(true);
+                return;
+            }
+            if (column.contains(local[0], local[1])) {
+                // Inside a level but not on an entry — the well's padding. Still not a scene click.
+                cir.setReturnValue(true);
+                return;
+            }
+            column.collapse();
         }
     }
 

@@ -2,6 +2,8 @@
   "parent": "goldentweaks:block/multiblock/gt_port_base",
   "textures": {
     "icon": "goldentweaks:block/multiblock/port/input_essentia",
-    "ring": "goldentweaks:block/multiblock/port/level/input"
+    "ring": "goldentweaks:block/multiblock/port/level/input",
+    "shell": "goldentweaks:block/shell_luv",
+    "particle": "goldentweaks:block/shell_luv"
   }
 }

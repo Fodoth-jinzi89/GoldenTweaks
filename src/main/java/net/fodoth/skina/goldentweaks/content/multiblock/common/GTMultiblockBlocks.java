@@ -68,6 +68,69 @@ public final class GTMultiblockBlocks {
             BLOCKS.register("shell_aluminum", () -> new GTShellBlock(properties(), "OMNIDIRECTIONAL"));
 
     /**
+     * The high-tier shells, one per rung of {@link GTColorTier}.
+     *
+     * <p>Registered as one block and one item each rather than as a block state: a casing's tier is
+     * what the player reads in the item's tooltip and what a wall is made of, and a state value would
+     * not survive being picked up. Everything about the block is identical otherwise — the tier only
+     * selects which texture sheet the connected texture lookup finds.</p>
+     *
+     * <p>Insertion-ordered, because the creative tab lists them in this order and it is the ladder's
+     * own order: cheapest first.</p>
+     */
+    public static final Map<GTColorTier, DeferredBlock<GTShellBlock>> TIERED_SHELLS =
+            new java.util.LinkedHashMap<>();
+
+    public static final Map<GTColorTier, DeferredItem<GTShellItem>> TIERED_SHELL_ITEMS =
+            new java.util.LinkedHashMap<>();
+
+    static {
+        for (GTColorTier tier : GTColorTier.values()) {
+            String id = "shell_" + tier.id();
+            DeferredBlock<GTShellBlock> block = BLOCKS.register(id,
+                    () -> new GTShellBlock(properties(), "OMNIDIRECTIONAL"));
+            TIERED_SHELLS.put(tier, block);
+            TIERED_SHELL_ITEMS.put(tier, ITEMS.register(id,
+                    () -> new GTShellItem(block.get(), new Item.Properties(), tier)));
+        }
+    }
+
+    /** The shell of a given tier. */
+    public static Block tieredShell(GTColorTier tier) {
+        return TIERED_SHELLS.get(tier).get();
+    }
+
+    /**
+     * The structure page's block picker stands-ins, one per {@link GTPortFamily}.
+     *
+     * <p>Registered as real blocks because the picker is built out of slot widgets and a slot needs
+     * an item to draw. They are ordinary casings in every other respect: placing one puts a wall
+     * block down, with no capability and no block entity, so a stray one in the world is harmless.</p>
+     *
+     * <p>Only kinds whose backing mod is installed are registered, matching the ports themselves —
+     * a chemical family with no Mekanism would be an icon that leads to an empty second column.</p>
+     */
+    public static final Map<GTPortFamily, DeferredBlock<GTPortPlaceholderBlock>> PORT_PLACEHOLDERS =
+            new java.util.LinkedHashMap<>();
+
+    public static final Map<GTPortFamily, DeferredItem<BlockItem>> PORT_PLACEHOLDER_ITEMS =
+            new java.util.LinkedHashMap<>();
+
+    static {
+        for (GTPortFamily family : GTPortFamily.values()) {
+            if (!kindAvailable(family.kind())) {
+                continue;
+            }
+            String id = "port_placeholder_" + family.id();
+            DeferredBlock<GTPortPlaceholderBlock> block = BLOCKS.register(id,
+                    () -> new GTPortPlaceholderBlock(properties(), family));
+            PORT_PLACEHOLDERS.put(family, block);
+            PORT_PLACEHOLDER_ITEMS.put(family, ITEMS.register(id,
+                    () -> new BlockItem(block.get(), new Item.Properties())));
+        }
+    }
+
+    /**
      * The two faces of the copper coil.
      *
      * <p>Registered as blocks in their own right because connected textures are resolved per block
@@ -104,9 +167,22 @@ public final class GTMultiblockBlocks {
      *
      * <p>Adding a casing means appending here and giving it a connected-texture sheet; the port
      * models are not touched.</p>
+     *
+     * <p>The fifteen tiered shells come last so the three that already existed keep their indices: a
+     * saved port's state names an index, and renumbering would repaint every port in the world. Their
+     * positions are also what lets a port no machine has claimed fall back to the shell of its own
+     * tier — see {@link #tierShellIndex}.</p>
      */
-    public static final java.util.List<DeferredBlock<GTShellBlock>> CASINGS = java.util.List.of(
-            SHELL_PE, SHELL_PP, SHELL_ALUMINUM);
+    public static final java.util.List<DeferredBlock<GTShellBlock>> CASINGS = buildCasings();
+
+    private static java.util.List<DeferredBlock<GTShellBlock>> buildCasings() {
+        java.util.List<DeferredBlock<GTShellBlock>> all = new java.util.ArrayList<>();
+        all.add(SHELL_PE);
+        all.add(SHELL_PP);
+        all.add(SHELL_ALUMINUM);
+        all.addAll(TIERED_SHELLS.values());
+        return java.util.List.copyOf(all);
+    }
 
     /** The index of a casing in {@link #CASINGS}, or 0 when it is not one of them. */
     public static int casingIndex(Block casing) {
@@ -121,6 +197,26 @@ public final class GTMultiblockBlocks {
     /** The casing at an index, clamped into the list. */
     public static Block casingAt(int index) {
         return CASINGS.get(Math.clamp(index, 0, CASINGS.size() - 1)).get();
+    }
+
+    /** How many non-tiered casings sit before the ladder, which is where the tiered ones start. */
+    private static final int TIERED_CASING_OFFSET = 3;
+
+    /**
+     * The index of a tier's casing, for a port no machine has claimed yet.
+     *
+     * <p>A hatch names its voltage on its own item, so an unformed one is drawn in the shell of that
+     * tier rather than in the generic plate: a row of hatches then reads as the ladder they are,
+     * before any machine gives them a plate. Formed machines still overwrite this through
+     * {@code applyCasingToPorts}, so a wall and its hatches continue as one material.</p>
+     */
+    public static int tierShellIndex(GTColorTier tier) {
+        return TIERED_CASING_OFFSET + tier.ordinal();
+    }
+
+    /** The casing a tier is drawn in when no machine has claimed the port. */
+    public static Block tierShell(GTColorTier tier) {
+        return casingAt(tierShellIndex(tier));
     }
 
     public static final DeferredItem<BlockItem> SHELL_PE_ITEM =

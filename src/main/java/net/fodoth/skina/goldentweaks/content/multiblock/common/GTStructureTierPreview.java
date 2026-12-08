@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
 public final class GTStructureTierPreview {
 
     /** How long each tier stays on screen. */
-    private static final long CYCLE_MS = 5_000L;
+    private static final long CYCLE_MS = 2_000L;
 
     /** The item the current cycle belongs to, or {@code null} when nothing has been described yet. */
     @Nullable

@@ -279,11 +279,12 @@ public class GTPortCasingBehaviour extends ConnectedTextureBehaviour.Base {
     /**
      * Every block that draws a casing plate and carries connected art.
      *
-     * <p>Two sources. The casing list proper is what a port's {@code casing} index selects, so
+     * <p>Three sources. The casing list proper is what a port's {@code casing} index selects, so
      * those are the sheets a port may be re-skinned into. The coil's two faces are appended
-     * separately: a coil is not a port casing — nothing about a port depends on it — but it is
-     * still a plate with its own {@code _ctm}, and a sheet only resolves if the block owning it is
-     * named here.</p>
+     * separately: a coil is not a port casing — nothing about a port depends on it — but it is still
+     * a plate with its own {@code _ctm}, and a sheet only resolves if the block owning it is named
+     * here. The picker's stand-ins are appended for the same reason: they are ordinary shells with
+     * their own {@code _ctm} art, and leaving them out is what left every one of them unconnected.</p>
      */
     private static java.util.List<Block> allCasings() {
         java.util.List<Block> all = new java.util.ArrayList<>();
@@ -292,6 +293,9 @@ public class GTPortCasingBehaviour extends ConnectedTextureBehaviour.Base {
         }
         all.add(GTMultiblockBlocks.COIL_COPPER_UNLIT.get());
         all.add(GTMultiblockBlocks.COIL_COPPER_LIT.get());
+        for (var placeholder : GTMultiblockBlocks.PORT_PLACEHOLDERS.values()) {
+            all.add(placeholder.get());
+        }
         return all;
     }
 

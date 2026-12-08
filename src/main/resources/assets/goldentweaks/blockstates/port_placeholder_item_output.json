@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "goldentweaks:block/multiblock/port_placeholder_item_output"
+    }
+  }
+}

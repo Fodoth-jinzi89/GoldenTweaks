@@ -83,9 +83,13 @@ public class GTPortBlock extends BaseEntityBlock implements GTCasingProvider {
         // registered block, not part of the serialized state, so a reflective codec cannot rebuild
         // them.
         this.codec = simpleCodec(propertiesIn -> new GTPortBlock(propertiesIn, kind, mode, tier));
+        // The plate starts as the shell of this port's own tier rather than the generic one: a hatch
+        // names its voltage on its item, so an unformed one should look like the tier it is. A
+        // machine that forms around it overwrites this through applyCasingToPorts, and dismantling
+        // puts it back to the same tier shell.
         registerDefaultState(stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
-                .setValue(CASING, 0));
+                .setValue(CASING, GTMultiblockBlocks.tierShellIndex(tier.colours())));
     }
 
     public GTPortKind kind() {

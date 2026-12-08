@@ -1,5 +1,6 @@
 package net.fodoth.skina.goldentweaks.content.multiblock.port;
 
+import net.fodoth.skina.goldentweaks.content.multiblock.common.GTColorTier;
 import net.weibai.avaritia_more_items.common.blocks.abstracts.multiblock.port.MultiblockPortTier;
 
 /**
@@ -14,51 +15,52 @@ import net.weibai.avaritia_more_items.common.blocks.abstracts.multiblock.port.Mu
  */
 public enum GTPortTier {
 
-    ULV("ulv", "ULV", 0xFF5555),
-    LV("lv", "LV", 0xAAAAAA),
-    MV("mv", "MV", 0xFFAA00),
-    HV("hv", "HV", 0xFFFF55),
-    EV("ev", "EV", 0x555555),
-    IV("iv", "IV", 0x5555FF),
-    LUV("luv", "LuV", 0xFF55FF),
-    ZPM("zpm", "ZPM", 0x55FFFF),
-    UV("uv", "UV", 0x00AA00),
+    ULV(GTColorTier.ULV),
+    LV(GTColorTier.LV),
+    MV(GTColorTier.MV),
+    HV(GTColorTier.HV),
+    EV(GTColorTier.EV),
+    IV(GTColorTier.IV),
+    LUV(GTColorTier.LUV),
+    ZPM(GTColorTier.ZPM),
+    UV(GTColorTier.UV),
     // Past AMI's own ladder, which ends at IX. These are ours alone: the structure scan clamps
     // them to IX (see #ami), because a port that the machine accepts as a tier IX hatch is still
     // a hatch, and refusing to assemble around one would help nobody.
-    UHV("uhv", "UHV", 0x8B0000),
-    UEV("uev", "UEV", 0x800080),
-    UIV("uiv", "UIV", 0x020DAA),
-    UMV("umv", "UMV", 0x6B4423),
-    UXV("uxv", "UXV", 0x00FFFF),
-    MAX("max", "MAX", 0xFFFFFF);
+    UHV(GTColorTier.UHV),
+    UEV(GTColorTier.UEV),
+    UIV(GTColorTier.UIV),
+    UMV(GTColorTier.UMV),
+    UXV(GTColorTier.UXV),
+    MAX(GTColorTier.MAX);
+
+    /**
+     * The rung of the shared ladder this tier sits on, which is where its id, code and colour live.
+     *
+     * <p>Referenced rather than copied so the ports and the high-tier casings cannot disagree about
+     * what {@code LuV} is called or looks like. {@link GTColorTier} carries no AMI types, which is
+     * why those three values can be shared even though this enum itself cannot: it imports AMI's
+     * tier type for the structure scan.</p>
+     */
+    private final GTColorTier colours;
+
+    GTPortTier(GTColorTier colours) {
+        this.colours = colours;
+    }
+
+    /** The shared ladder entry for this rank; what the casing of the same name is drawn in. */
+    public GTColorTier colours() {
+        return this.colours;
+    }
 
     /** Lower-case fragment used in block and item ids. */
-    private final String id;
-    /** Shorthand the player reads in names, e.g. {@code ULV}. */
-    private final String code;
-    /**
-     * The tier's colour, as {@code 0xRRGGBB}.
-     *
-     * <p>Plain RGB rather than {@code ChatFormatting}: that enum has sixteen fixed colours and no
-     * brown or cyan, so UMV and UXV could only be approximated there. Owning the value here also
-     * means the ring on the block, the code in the item name and the line in Jade are all drawn
-     * from one number instead of three tables that can drift.</p>
-     */
-    private final int colour;
-
-    GTPortTier(String id, String code, int colour) {
-        this.id = id;
-        this.code = code;
-        this.colour = colour;
-    }
-
     public String id() {
-        return this.id;
+        return this.colours.id();
     }
 
+    /** Shorthand the player reads in names, e.g. {@code ULV}. */
     public String code() {
-        return this.code;
+        return this.colours.code();
     }
 
     /**
@@ -69,48 +71,7 @@ public enum GTPortTier {
      * its mesh, so the MAX ring animates through a texture instead and asks for white here.</p>
      */
     public int colour() {
-        if (this == MAX) {
-            return spectrum();
-        }
-        return this.colour;
-    }
-
-    /**
-     * A hue that advances with the clock, roughly one full turn every few seconds.
-     *
-     * <p>Written by hand rather than through {@code java.awt.Color}: that class drags AWT in, which
-     * a dedicated server has no business loading just to pick a colour.</p>
-     */
-    private static int spectrum() {
-        float turn = (System.currentTimeMillis() % SPECTRUM_PERIOD_MS) / (float) SPECTRUM_PERIOD_MS;
-        return hsvToRgb(turn, 1.0F, 1.0F);
-    }
-
-    /** One full cycle of the spectrum, in milliseconds. */
-    private static final long SPECTRUM_PERIOD_MS = 1000L;
-
-    /** {@code h, s, v} in {@code 0..1} to {@code 0xRRGGBB}. */
-    private static int hsvToRgb(float h, float s, float v) {
-        float scaled = (h - (float) Math.floor(h)) * 6.0F;
-        int sector = (int) scaled;
-        float fraction = scaled - sector;
-        float p = v * (1.0F - s);
-        float q = v * (1.0F - s * fraction);
-        float t = v * (1.0F - s * (1.0F - fraction));
-        float r;
-        float g;
-        float b;
-        switch (sector % 6) {
-            case 0 -> { r = v; g = t; b = p; }
-            case 1 -> { r = q; g = v; b = p; }
-            case 2 -> { r = p; g = v; b = t; }
-            case 3 -> { r = p; g = q; b = v; }
-            case 4 -> { r = t; g = p; b = v; }
-            default -> { r = v; g = p; b = q; }
-        }
-        return (Math.round(r * 255.0F) << 16)
-                | (Math.round(g * 255.0F) << 8)
-                | Math.round(b * 255.0F);
+        return this.colours.colour();
     }
 
     /** One-based level, matching {@link #id()} and the naming scheme. */
