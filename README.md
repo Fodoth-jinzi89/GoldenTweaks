@@ -23,7 +23,7 @@ feature; its main purpose is to make existing mods behave correctly together.
 | Minecraft | 1.21.1 |
 | Loader | NeoForge 21.1.248+ |
 | Java | 21 |
-| Version | 4.7.7 |
+| Version | 4.8.2 |
 | Author | Fodoth_jinzi89 |
 | License | PolyForm Noncommercial 1.0.0 |
 
