@@ -993,6 +993,12 @@ public abstract class GTPortScreen extends AbstractContainerScreen<GTPortMenu> {
 
         @SubscribeEvent
         public static void onRegisterScreens(RegisterMenuScreensEvent event) {
+            // The menu type is only declared alongside the ports, which need avaritia_more_items.
+            // Asking for it without the mod is an unbound holder, and that throws out of the event
+            // dispatch — which fails the whole mod load rather than just leaving a window unbound.
+            if (!ModList.get().isLoaded("avaritia_more_items")) {
+                return;
+            }
             event.register(GTPortMenu.MENU.get(), GTPortScreens::create);
         }
     }
